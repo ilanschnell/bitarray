@@ -832,6 +832,15 @@ extend_iter(bitarrayobject *self, PyObject *iter)
 
     assert(PyIter_Check(iter));
     while ((item = PyIter_Next(iter))) {
+#if SIZEOF_VOID_P < 8
+        if (self->nbits == PY_SSIZE_T_MAX) {
+            PyErr_Format(PyExc_OverflowError, "cannot append to bitarray of "
+                         "length %zd", self->nbits);
+            Py_DECREF(item);
+            resize(self, nbits);
+            return -1;
+        }
+#endif
         if (resize(self, self->nbits + 1) < 0 ||
             set_item(self, self->nbits - 1, item) < 0)
         {
@@ -5371,7 +5380,7 @@ sysinfo(PyObject *module, PyObject *args)
     if (strcmp(key, k) == 0)                \
         return PyLong_FromLong((long) (v))
 
-    R("void*", sizeof(void *));
+    R("void*", SIZEOF_VOID_P);
     R("size_t", sizeof(size_t));
     R("bitarrayobject", sizeof(bitarrayobject));
     R("decodetreeobject", sizeof(decodetreeobject));
