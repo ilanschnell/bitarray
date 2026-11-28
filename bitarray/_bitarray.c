@@ -1637,6 +1637,11 @@ repr_lock_held(bitarrayobject *self)
     if (nbits == 0)
         return PyUnicode_FromString("bitarray()");
 
+    if (nbits > PY_SSIZE_T_MAX - 12) {
+        PyErr_SetString(PyExc_OverflowError, "representation too large");
+        return NULL;
+    }
+
     strsize = nbits + 12;  /* 12 is length of "bitarray('')" */
     str = PyMem_New(char, strsize);
     if (str == NULL)
