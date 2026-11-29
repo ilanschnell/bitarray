@@ -1277,7 +1277,7 @@ read_n(PyObject *iter, int n)
         i |= ((Py_ssize_t) c) << (8 * j);
     }
     if (i < 0) {
-        PyErr_Format(PyExc_ValueError,
+        PyErr_Format(PyExc_OverflowError,
                      "read %d bytes got negative value: %zd", n, i);
         return -1;
     }

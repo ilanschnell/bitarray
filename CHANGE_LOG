@@ -2,8 +2,8 @@
 -------------------
   * remove vendored `pythoncapi_compat.h` in favor of minimal `compat.h`
   * add informative representation for decodetree object
-  * prevent size overflow when creating, extending, or deserializing
-    bitarrays from large buffers on 32-bit systems
+  * prevent size and integer overflows in bitarray operations, string
+    conversions, and utility codecs on 32-bit systems
   * minor type hinting fixes
 
 

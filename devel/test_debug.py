@@ -743,7 +743,7 @@ class ReadN_WriteN_Tests(unittest.TestCase, Util):
     def test_read_n_negative(self):
         it = iter(PTRSIZE * b"\xff")
         self.assertRaisesMessage(
-            ValueError,
+            OverflowError,
             "read %d bytes got negative value: -1" % PTRSIZE,
             _read_n, it, PTRSIZE)
 

@@ -1992,7 +1992,7 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
             sc_decode, b'\x09' + 9 * b'\x00')
 
         self.assertRaisesMessage(
-            ValueError,
+            OverflowError,
             "read %d bytes got negative value: -1" % PTRSIZE,
             sc_decode, [PTRSIZE] + PTRSIZE * [0xff])
 
@@ -2003,7 +2003,7 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
                 sc_decode, b'\x05' + 5 * b'\x00')
 
             self.assertRaisesMessage(
-                ValueError,
+                OverflowError,
                 "read 4 bytes got negative value: -2147483648",
                 sc_decode, bytes.fromhex('04 00 00 00 80'))
 
@@ -2030,13 +2030,13 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
         msg = {4: "read 4 bytes got negative value: -2147483648",
                8: "decode error (n=4): 2147483648 >= 16"}
         self.assertRaisesMessage(
-            ValueError, msg[PTRSIZE],
+            ValueError if PTRSIZE == 8 else OverflowError, msg[PTRSIZE],
             sc_decode, bytes.fromhex("01 10 c4 01 00 00 00 80 00"))
 
         msg = {4: "read 4 bytes got negative value: -1",
                8: "decode error (n=4): 4294967295 >= 16"}
         self.assertRaisesMessage(
-            ValueError, msg[PTRSIZE],
+            ValueError if PTRSIZE == 8 else OverflowError, msg[PTRSIZE],
             sc_decode, bytes.fromhex("01 10 c4 01 ff ff ff ff 00"))
 
     def test_stop_iteration(self):
