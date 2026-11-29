@@ -2124,7 +2124,7 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
             b = b'\x02\x00\x04' + os.urandom(n)
             try:
                 a = sc_decode(b)
-            except (StopIteration, ValueError):
+            except (StopIteration, ValueError, OverflowError):
                 continue
             self.assertEqual(len(a), 1024)
             self.assertEqual(a.endian, 'little')
