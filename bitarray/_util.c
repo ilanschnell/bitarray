@@ -81,6 +81,11 @@ resize_lite(bitarrayobject *self, Py_ssize_t nbits)
     const Py_ssize_t newsize = BYTES(nbits);
     char *item;
 
+    if (nbits < 0) {
+        PyErr_Format(PyExc_OverflowError, "bitarray resize %zd", nbits);
+        return -1;
+    }
+
     assert(self->allocated >= Py_SIZE(self));
     assert(self->readonly == 0);
     assert(self->ob_exports == 0);
@@ -2342,9 +2347,16 @@ vl_decode_core(bitarrayobject *a, PyObject *iter)
             return -1;
 
         /* ensure bitarray is large enough to accommodate seven more bits */
-        if (i + 7 > a->nbits && resize_lite(a, a->nbits + ALLOC_BITS) < 0)
-            return -1;
-        assert(i + 6 < a->nbits);
+        if (a->nbits - i < 7) {
+            if (a->nbits > PY_SSIZE_T_MAX - ALLOC_BITS) {
+                PyErr_SetString(PyExc_OverflowError,
+                                "decoded bitarray too large");
+                return -1;
+            }
+            if (resize_lite(a, a->nbits + ALLOC_BITS) < 0)
+                return -1;
+        }
+        assert(a->nbits - i >= 7);
 
         for (k = 0; k < 7; k++, i++)
             setbit(a, i, (0x40 >> k) & c);
