@@ -1684,6 +1684,9 @@ reverse_lock_held(bitarrayobject *self)
     bytereverse(buff, Py_SIZE(self));
 
     if (p) {
+        /* Remove the p pad bits at the end of the original bitarray that
+           are now the leading p bits. */
+
         const char tail = buff[Py_SIZE(self) - 1];
         /* number of bits that remain after shifting left by p positions */
         const Py_ssize_t n = Py_MAX(0, nbits - p);
