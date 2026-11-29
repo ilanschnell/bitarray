@@ -1676,27 +1676,26 @@ bitarray_repr(bitarrayobject *self)
 static void
 reverse_lock_held(bitarrayobject *self)
 {
-    Py_ssize_t p = PADBITS(self);  /* number of pad bits */
+    const Py_ssize_t nbits = self->nbits;
+    const Py_ssize_t p = PADBITS(self);  /* number of pad bits */
     char *buff = self->ob_item;
 
-    /* Increase self->nbits to full buffer size.  The p pad bits will
-       later be the leading p bits.  To remove those p leading bits, we
-       must have p extra bits at the end of the bitarray. */
-    self->nbits += p;
-
-    /* reverse order of bytes */
     swap_bytes(buff, Py_SIZE(self));
+    bytereverse(buff, Py_SIZE(self));
 
-    /* reverse order of bits within each byte */
-    bytereverse(self->ob_item, Py_SIZE(self));
+    if (p) {
+        const char tail = buff[Py_SIZE(self) - 1];
+        /* number of bits that remain after shifting left by p positions */
+        const Py_ssize_t n = Py_MAX(0, nbits - p);
+        Py_ssize_t i;
 
-    /* Remove the p pad bits at the end of the original bitarray that
-       are now the leading p bits.
-       The reason why we don't just call delete_n(self, 0, p) here is that
-       it calls resize(), and we want to allow reversing an imported
-       writable buffer. */
-    copy_n(self, 0, self, p, self->nbits - p);
-    self->nbits -= p;
+        if (n)
+            copy_n(self, 0, self, p, n);
+
+        /* Copy source bits beyond the logical length from saved tail. */
+        for (i = n; i < nbits; i++)
+            setbit(self, i, tail & BITMASK(self, i + p));
+    }
 }
 
 static PyObject *
