@@ -172,7 +172,7 @@ count_n_lock_held(bitarrayobject *a, Py_ssize_t n, int vi)
 
     /* by counting big blocks we save comparisons and updates */
 #define BLOCK_BITS  4096      /* block size: 4096 bits = 64 words */
-    while (i + BLOCK_BITS < nbits) {
+    while (nbits - i > BLOCK_BITS) {
         m = popcnt_words(wbuff + i / 64, BLOCK_BITS / 64);
         if (!vi)
             m = BLOCK_BITS - m;
@@ -183,7 +183,7 @@ count_n_lock_held(bitarrayobject *a, Py_ssize_t n, int vi)
     }
 #undef BLOCK_BITS
 
-    while (i + 64 < nbits) {  /* count blocks of single (64-bit) words */
+    while (nbits - i > 64) {  /* count blocks of single (64-bit) words */
         m = popcnt_64(wbuff[i / 64]);
         if (!vi)
             m = 64 - m;
@@ -1957,8 +1957,14 @@ sc_decode_header(PyObject *iter, int *endian, Py_ssize_t *nbits)
 static Py_ssize_t
 sc_read_raw(bitarrayobject *a, Py_ssize_t offset, PyObject *iter, int k)
 {
-    char *buff = a->ob_item + offset;
+    char *buff;
     int i;
+
+    if (offset > Py_SIZE(a)) {
+        PyErr_SetString(PyExc_OverflowError, "offset overflow");
+        return -1;
+    }
+    buff = a->ob_item + offset;
 
     assert(1 <= k && k <= 32 * 128);
     if (offset + k > Py_SIZE(a)) {
@@ -1989,6 +1995,10 @@ sc_read_sparse(bitarrayobject *a, Py_ssize_t offset, PyObject *iter,
         if (i < 0)
             return -1;
 
+        if (offset > (PY_SSIZE_T_MAX - i) / 8) {
+            PyErr_SetString(PyExc_OverflowError, "offset overflow");
+            return -1;
+        }
         i += 8 * offset;
         /* also check for negative value as offset might cause overflow */
         if (i < 0 || i >= a->nbits) {
@@ -2059,6 +2069,10 @@ sc_decode(PyObject *module, PyObject *obj)
     while ((increase = sc_decode_block(a, offset, iter))) {
         if (increase < 0)
             goto error;
+        if (increase > PY_SSIZE_T_MAX - offset) {
+            PyErr_SetString(PyExc_OverflowError, "offset overflow");
+            goto error;
+        }
         offset += increase;
     }
     Py_DECREF(iter);
@@ -2499,6 +2513,10 @@ set_count(int *count, PyObject *sequence)
             return -1;
         }
         count[i] = (int) c;
+        if (c > PY_SSIZE_T_MAX - res) {
+            PyErr_SetString(PyExc_OverflowError, "sum overflow");
+            return -1;
+        }
         res += c;
     }
     return res;
