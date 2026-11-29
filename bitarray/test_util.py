@@ -2119,7 +2119,7 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
 
     def test_decode_random_bytes(self):
         # ensure random input doesn't crash the decoder
-        for _ in range(100):
+        for _ in range(10_000):
             n = randrange(20)
             b = b'\x02\x00\x04' + os.urandom(n)
             try:
