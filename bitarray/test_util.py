@@ -2039,6 +2039,16 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
             ValueError if PTRSIZE == 8 else OverflowError, msg[PTRSIZE],
             sc_decode, bytes.fromhex("01 10 c4 01 ff ff ff ff 00"))
 
+    @unittest.skipIf(PTRSIZE != 4, 'requires 32 bit machine')
+    def test_decode_overflow(self):
+        for hexstr, msg in [
+            ("04 00 00 00 80", "read 4 bytes got negative value: -2147483648"),
+            ("00 c4 00 c4 00 c4 00 c4 00", "offset overflow"),
+            ("00 c2 00 c4 01 ff ff ff 7f", "index overflow"),
+        ]:
+            blob = bytes.fromhex(hexstr)
+            self.assertRaisesMessage(OverflowError, msg, sc_decode, blob)
+
     def test_stop_iteration(self):
         for hexstr in ['', '00', '01', '02 77',
                        '01 04 01', '01 04 a1', '01 04 a0']:
