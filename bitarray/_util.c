@@ -2001,7 +2001,7 @@ sc_read_sparse(bitarrayobject *a, Py_ssize_t offset, PyObject *iter,
             return -1;
 
         if (offset > (PY_SSIZE_T_MAX - i) / 8) {
-            PyErr_SetString(PyExc_OverflowError, "offset overflow");
+            PyErr_SetString(PyExc_OverflowError, "index overflow");
             return -1;
         }
         i += 8 * offset;
