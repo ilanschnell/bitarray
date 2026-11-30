@@ -25,6 +25,26 @@ jobs:
           python -c "import bitarray; assert bitarray.test().wasSuccessful()"
           python -m devel.test_debug
 
+  linux32:
+    name: Self-tests on 32-bit Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and test on i386 Debian
+        run: |
+          docker run --rm --interactive --platform linux/386 \
+            --volume "$GITHUB_WORKSPACE:/project" \
+            --workdir /project \
+            debian:bookworm \
+            /bin/bash -eux <<'EOF'
+          apt-get update
+          apt-get install -y build-essential python3-dev python3-setuptools
+          python3 -c 'tuple.__itemsize__ == 4'
+          python3 setup.py build_ext --inplace
+          python3 -c 'import bitarray; assert bitarray.test().wasSuccessful()'
+          EOF
+
   netbsd:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
