@@ -82,11 +82,11 @@ Once you have installed the package, you may want to test it:
     DEBUG: 0
     .........................................................................
     ................................................s........................
-    ......s.........................................................
+    ......s.........s................................................
     ----------------------------------------------------------------------
-    Ran 724 tests in 0.169s
+    Ran 725 tests in 0.169s
 
-    OK (skipped=2)
+    OK (skipped=3)
 
 The ``test()`` function is part of the API.  It will return
 a ``unittest.runner.TextTestResult`` object, such that one can verify that
