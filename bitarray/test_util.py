@@ -1989,23 +1989,12 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
         self.assertRaisesMessage(
             OverflowError,
             "sizeof(Py_ssize_t) = %d: cannot read 9 bytes" % PTRSIZE,
-            sc_decode, b'\x09' + 9 * b'\x00')
+            sc_decode, b'\x09')
 
         self.assertRaisesMessage(
             OverflowError,
             "read %d bytes got negative value: -1" % PTRSIZE,
             sc_decode, [PTRSIZE] + PTRSIZE * [0xff])
-
-        if PTRSIZE == 4:
-            self.assertRaisesMessage(
-                OverflowError,
-                "sizeof(Py_ssize_t) = 4: cannot read 5 bytes",
-                sc_decode, b'\x05' + 5 * b'\x00')
-
-            self.assertRaisesMessage(
-                OverflowError,
-                "read 4 bytes got negative value: -2147483648",
-                sc_decode, bytes.fromhex('04 00 00 00 80'))
 
     def test_decode_errors(self):
         # too many raw bytes
@@ -2042,6 +2031,7 @@ class SC_Tests(unittest.TestCase, Util, SC_Util):
     @unittest.skipIf(PTRSIZE != 4, 'requires 32 bit machine')
     def test_decode_overflow(self):
         for hexstr, msg in [
+            ("05", "sizeof(Py_ssize_t) = 4: cannot read 5 bytes"),
             ("04 00 00 00 80", "read 4 bytes got negative value: -2147483648"),
             ("00 c4 00 c4 00 c4 00 c4 00", "offset overflow"),
             ("00 c2 00 c4 01 ff ff ff 7f", "index overflow"),
