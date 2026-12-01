@@ -834,7 +834,7 @@ ba2hex_lock_held(bitarrayobject *a, Py_ssize_t group, const char *sep)
         }
         str[j++] = hexdigits[(i + be) % 2 ? c >> 4 : 0x0f & c];
     }
-    assert(j == strsize);
+    assert(j == (size_t) strsize);
     str[strsize] = 0;  /* terminate string */
     return str;
 }
@@ -1070,7 +1070,7 @@ ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
         assert(x >> m == 0);
         str[j++] = alphabet[x];
     }
-    assert(j == strsize);
+    assert(j == (size_t) strsize);
     str[strsize] = 0;  /* terminate string */
     return str;
 }
