@@ -3,8 +3,8 @@ Bitarray pairs naturally with integer arithmetic coding (renormalization).
 Instead of storing a massive Decimal or a slow Python list[int] of 0s and 1s,
 bitarray packs compressed bits tightly into C-backed memory buffers.
 
-To output a real bitstream, the encoder uses by 32-bit integer
-arithmetic by default and E1/E2/E3 scaling (renormalization):
+To output a real bitstream, the encoder uses 32-bit integer arithmetic
+by default and E1/E2/E3 scaling (renormalization):
 
     E1 (Lower half):
         When high < 0.5, output 0 (plus any pending 1s
@@ -53,7 +53,7 @@ class BitArithmeticCoder:
             out.append(bit)
             # Flush any straddled (E3) opposite bits
             if pending > 0:
-                out.extend([not bit] * pending)
+                out.extend(bitarray([not bit]) * pending)
                 pending = 0
 
         for sym in message:
