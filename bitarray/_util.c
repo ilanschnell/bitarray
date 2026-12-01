@@ -1965,18 +1965,15 @@ sc_read_raw(bitarrayobject *a, Py_ssize_t offset, PyObject *iter, int k)
     char *buff;
     int i;
 
-    if (offset > Py_SIZE(a)) {
-        PyErr_SetString(PyExc_OverflowError, "offset overflow");
-        return -1;
-    }
-    buff = a->ob_item + offset;
-
     assert(1 <= k && k <= 32 * 128);
-    if (offset + k > Py_SIZE(a)) {
-        PyErr_Format(PyExc_ValueError, "decode error (raw): %zd + %d > %zd",
+
+    if (offset > Py_SIZE(a) || k > Py_SIZE(a) - offset) {
+        PyErr_Format(PyExc_ValueError,
+                     "decode error (raw): %zd + %d > %zd",
                      offset, k, Py_SIZE(a));
         return -1;
     }
+    buff = a->ob_item + offset;
     for (i = 0; i < k; i++) {
         int c = next_char(iter);
         if (c < 0)
