@@ -1918,8 +1918,12 @@ extend_fread(bitarrayobject *self, PyObject *f, Py_ssize_t n)
         return -1;
     }
     res = PyBytes_GET_SIZE(bytes);
-    assert(0 <= res && res <= n);
-
+    if (res < 0 || res > n) {
+        PyErr_Format(PyExc_ValueError, "expected no more than %zd bytes "
+                     "from .read(), got %zd", n, res);
+        Py_DECREF(bytes);
+        return -1;
+    }
     ret = bitarray_frombytes(self, bytes);
     Py_DECREF(bytes);
     if (ret == NULL)
@@ -1985,7 +1989,7 @@ bitarray_tofile(bitarrayobject *self, PyObject *f)
     Py_END_CRITICAL_SECTION();
 
     for (offset = 0; offset < nbytes; offset += BLOCKSIZE) {
-        Py_ssize_t size = Py_MIN(nbytes - offset, BLOCKSIZE);
+        Py_ssize_t size = Py_MIN(nbytes - offset, BLOCKSIZE), nwritten;
         PyObject *block, *ret;
         char *dst;
         int err = 1;
@@ -2014,7 +2018,15 @@ bitarray_tofile(bitarrayobject *self, PyObject *f)
         Py_DECREF(block);
         if (ret == NULL)
             return NULL;
+        nwritten = PyNumber_AsSsize_t(ret, NULL);
         Py_DECREF(ret);
+        if (nwritten == -1 && PyErr_Occurred())
+            return NULL;
+        if (nwritten != size) {
+            PyErr_Format(PyExc_ValueError, "expected to write %zd bytes, "
+                         "got %zd", size, nwritten);
+            return NULL;
+        }
     }
 
     Py_RETURN_NONE;
