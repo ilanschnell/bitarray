@@ -35,17 +35,11 @@ ensure_bitarray(PyObject *obj)
 static bitarrayobject *
 new_bitarray(Py_ssize_t nbits, PyObject *endian, int c)
 {
-    PyObject *args;             /* args for bitarray() */
     bitarrayobject *res;
 
-    args = Py_BuildValue("nOO", nbits, endian, Py_Ellipsis);
-    if (args == NULL)
-        return NULL;
-
     /* equivalent to: res = bitarray(nbits, endian, Ellipsis) */
-    res = (bitarrayobject *) PyObject_CallObject((PyObject *) bitarray_type,
-                                                 args);
-    Py_DECREF(args);
+    res = (bitarrayobject *) PyObject_CallFunction((PyObject *) bitarray_type,
+            "nOO", nbits, endian, Py_Ellipsis);
     if (res == NULL)
         return NULL;
 
