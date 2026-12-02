@@ -2017,18 +2017,19 @@ bitarray_tofile(bitarrayobject *self, PyObject *f)
     for (offset = 0; offset < nbytes; offset += BLOCKSIZE) {
         Py_ssize_t size = Py_MIN(nbytes - offset, BLOCKSIZE);
         PyObject *block;
-        char *dst;
         int err = 1;
+
+        assert(size > 0);
 
         /* allocate before locking self - block object will stay private */
         block = PyBytes_FromStringAndSize(NULL, size);
         if (block == NULL)
             return NULL;
-        dst = PyBytes_AS_STRING(block);
 
         Py_BEGIN_CRITICAL_SECTION(self);
         if (self->nbits == nbits) {
-            memcpy(dst, self->ob_item + offset, (size_t) size);
+            memcpy(PyBytes_AS_STRING(block),
+                   self->ob_item + offset, (size_t) size);
             err = 0;
         }
         Py_END_CRITICAL_SECTION();
