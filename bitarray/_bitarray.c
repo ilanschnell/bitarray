@@ -1978,18 +1978,23 @@ raised.  However, the available data is still read and extended.");
 
 
 static int
-write_block(PyObject *f, PyObject *block, Py_ssize_t size)
+write_block(PyObject *f, PyObject *block)
 {
-    Py_ssize_t nwritten;
+    Py_ssize_t size, nwritten;
     PyObject *ret;
+
+    assert(PyBytes_Check(block));
 
     ret = PyObject_CallMethod(f, "write", "O", block);
     if (ret == NULL)
         return -1;
+
     nwritten = PyNumber_AsSsize_t(ret, PyExc_OverflowError);
     Py_DECREF(ret);
     if (nwritten == -1 && PyErr_Occurred())
         return -1;
+
+    size = PyBytes_GET_SIZE(block);
     if (nwritten != size) {
         PyErr_Format(PyExc_ValueError, "expected to write %zd bytes, "
                      "got %zd", size, nwritten);
@@ -2035,7 +2040,7 @@ bitarray_tofile(bitarrayobject *self, PyObject *f)
             return NULL;
         }
 
-        if (write_block(f, block, size) < 0) {
+        if (write_block(f, block) < 0) {
             Py_DECREF(block);
             return NULL;
         }
