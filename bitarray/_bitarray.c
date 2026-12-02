@@ -1140,7 +1140,7 @@ that two consecutive calls will always leave the bitarray unchanged.");
 static PyObject *
 bitarray_buffer_info(bitarrayobject *self)
 {
-    PyObject *info, *res, *args, *address, *readonly, *imported;
+    PyObject *info, *address, *readonly, *imported, *res = NULL;
 
     info = bitarray_module_attr("BufferInfo");
     if (info == NULL)
@@ -1150,34 +1150,23 @@ bitarray_buffer_info(bitarrayobject *self)
     readonly = PyBool_FromLong(self->readonly);
     imported = PyBool_FromLong(self->buffer ? 1 : 0);
     if (address == NULL || readonly == NULL || imported == NULL)
-        goto error;
+        goto finish;
 
-    args = Py_BuildValue("OnsnnOOi",
-                         address,
-                         Py_SIZE(self),
-                         ENDIAN_STR(self->endian),
-                         PADBITS(self),
-                         self->allocated,
-                         readonly,
-                         imported,
-                         self->ob_exports);
-    if (args == NULL)
-        goto error;
-
-    Py_DECREF(address);
-    Py_DECREF(readonly);
-    Py_DECREF(imported);
-    res = PyObject_CallObject(info, args);
-    Py_DECREF(args);
-    Py_DECREF(info);
-    return res;
-
- error:
+    res = PyObject_CallFunction(info, "OnsnnOOi",
+                                address,
+                                Py_SIZE(self),
+                                ENDIAN_STR(self->endian),
+                                PADBITS(self),
+                                self->allocated,
+                                readonly,
+                                imported,
+                                self->ob_exports);
+ finish:
     Py_XDECREF(address);
     Py_XDECREF(readonly);
     Py_XDECREF(imported);
     Py_DECREF(info);
-    return NULL;
+    return res;
 }
 
 PyDoc_STRVAR(buffer_info_doc,
