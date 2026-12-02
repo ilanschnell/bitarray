@@ -1986,7 +1986,7 @@ write_block(PyObject *f, PyObject *block, Py_ssize_t size)
     ret = PyObject_CallMethod(f, "write", "O", block);
     if (ret == NULL)
         return -1;
-    nwritten = PyNumber_AsSsize_t(ret, NULL);
+    nwritten = PyNumber_AsSsize_t(ret, PyExc_OverflowError);
     Py_DECREF(ret);
     if (nwritten == -1 && PyErr_Occurred())
         return -1;
