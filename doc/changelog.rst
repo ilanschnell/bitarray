@@ -1,6 +1,15 @@
 Change log
 ==========
 
+**3.12.5** (2026-12-02):
+
+* remove vendored ``pythoncapi_compat.h`` in favor of minimal ``compat.h``
+* add informative representation for decodetree object
+* prevent size and integer overflows in bitarray operations, string
+  conversions, and utility codecs on 32-bit systems
+* minor type hinting fixes
+
+
 **3.12.4** (2026-11-15):
 
 * free-threaded CPython support now considered stable
