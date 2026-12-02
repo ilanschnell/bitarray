@@ -1977,6 +1977,27 @@ When `n` is non-negative but exceeds the available data, `EOFError` is\n\
 raised.  However, the available data is still read and extended.");
 
 
+static int
+write_block(PyObject *f, PyObject *block, Py_ssize_t size)
+{
+    Py_ssize_t nwritten;
+    PyObject *ret;
+
+    ret = PyObject_CallMethod(f, "write", "O", block);
+    if (ret == NULL)
+        return -1;
+    nwritten = PyNumber_AsSsize_t(ret, NULL);
+    Py_DECREF(ret);
+    if (nwritten == -1 && PyErr_Occurred())
+        return -1;
+    if (nwritten != size) {
+        PyErr_Format(PyExc_ValueError, "expected to write %zd bytes, "
+                     "got %zd", size, nwritten);
+        return -1;
+    }
+    return 0;
+}
+
 static PyObject *
 bitarray_tofile(bitarrayobject *self, PyObject *f)
 {
@@ -1989,8 +2010,8 @@ bitarray_tofile(bitarrayobject *self, PyObject *f)
     Py_END_CRITICAL_SECTION();
 
     for (offset = 0; offset < nbytes; offset += BLOCKSIZE) {
-        Py_ssize_t size = Py_MIN(nbytes - offset, BLOCKSIZE), nwritten;
-        PyObject *block, *ret;
+        Py_ssize_t size = Py_MIN(nbytes - offset, BLOCKSIZE);
+        PyObject *block;
         char *dst;
         int err = 1;
 
@@ -2014,19 +2035,11 @@ bitarray_tofile(bitarrayobject *self, PyObject *f)
             return NULL;
         }
 
-        ret = PyObject_CallMethod(f, "write", "O", block);
-        Py_DECREF(block);
-        if (ret == NULL)
-            return NULL;
-        nwritten = PyNumber_AsSsize_t(ret, NULL);
-        Py_DECREF(ret);
-        if (nwritten == -1 && PyErr_Occurred())
-            return NULL;
-        if (nwritten != size) {
-            PyErr_Format(PyExc_ValueError, "expected to write %zd bytes, "
-                         "got %zd", size, nwritten);
+        if (write_block(f, block, size) < 0) {
+            Py_DECREF(block);
             return NULL;
         }
+        Py_DECREF(block);
     }
 
     Py_RETURN_NONE;
