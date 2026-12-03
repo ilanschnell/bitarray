@@ -1231,7 +1231,7 @@ next_char(PyObject *iter)
         return -1;
     }
 
-    v = PyNumber_AsSsize_t(item, NULL);
+    v = PyNumber_AsSsize_t(item, PyExc_OverflowError);
     Py_DECREF(item);
     if (v == -1 && PyErr_Occurred())
         return -1;
