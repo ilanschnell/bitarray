@@ -732,7 +732,7 @@ static PyObject *
 deserialize(PyObject *module, PyObject *buffer)
 {
     Py_buffer view;
-    bitarrayobject *a;
+    bitarrayobject *a = NULL;
     unsigned char head;
     Py_ssize_t nbits;
 
@@ -742,7 +742,7 @@ deserialize(PyObject *module, PyObject *buffer)
     if (view.len == 0) {
         PyErr_SetString(PyExc_ValueError,
                         "non-empty bytes-like object expected");
-        goto error;
+        goto finish;
     }
 
     Py_BEGIN_CRITICAL_SECTION(view.obj);
@@ -751,16 +751,16 @@ deserialize(PyObject *module, PyObject *buffer)
 
     if (head & 0xe8 || (view.len == 1 && head & 0xef)) {
         PyErr_Format(PyExc_ValueError, "invalid header byte: 0x%02x", head);
-        goto error;
+        goto finish;
     }
     nbits = bytes2bits(view.len - 1, head & 0x07);
     if (nbits < 0)
-        goto error;
+        goto finish;
 
     /* create bitarray of desired length */
     a = new_bitarray(nbits, Py_None, -1);
     if (a == NULL)
-        goto error;
+        goto finish;
 
     /* set bit-endianness and buffer */
     a->endian = (head & 0x10) ? ENDIAN_BIG : ENDIAN_LITTLE;
@@ -770,12 +770,10 @@ deserialize(PyObject *module, PyObject *buffer)
         memcpy(a->ob_item, ((char *) view.buf) + 1, (size_t) view.len - 1);
         Py_END_CRITICAL_SECTION();
     }
+
+ finish:
     PyBuffer_Release(&view);
     return (PyObject *) a;
-
- error:
-    PyBuffer_Release(&view);
-    return NULL;
 }
 
 PyDoc_STRVAR(deserialize_doc,
