@@ -1097,9 +1097,10 @@ ba2base(PyObject *module, PyObject *args, PyObject *kwds)
     Py_BEGIN_CRITICAL_SECTION(a);
     nbits = a->nbits;
     if (nbits % m == 0) {
-        str = (m == 4)
-            ? ba2hex_lock_held(a, group, sep)
-            : ba2base_lock_held(a, m, group, sep);
+        if (m == 4)
+            str = ba2hex_lock_held(a, group, sep);
+        else
+            str = ba2base_lock_held(a, m, group, sep);
     }
     Py_END_CRITICAL_SECTION();
 
@@ -1188,9 +1189,10 @@ base2ba(PyObject *module, PyObject *args, PyObject *kwds)
         goto error;
 
     Py_BEGIN_CRITICAL_SECTION(asciistr.obj);
-    ret = (m == 4)
-        ? hex2ba_lock_held(a, asciistr)
-        : base2ba_lock_held(a, asciistr, m);
+    if (m == 4)
+        ret = hex2ba_lock_held(a, asciistr);
+    else
+        ret = base2ba_lock_held(a, asciistr, m);
     Py_END_CRITICAL_SECTION();
 
     if (ret < 0)

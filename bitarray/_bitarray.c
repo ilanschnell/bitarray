@@ -3605,9 +3605,10 @@ bitarray_ ## name (PyObject *self, PyObject *other)         \
                                                             \
     Py_BEGIN_CRITICAL_SECTION2(self, other);                \
     if (bitwise_check(self, other, ostr) == 0) {            \
-        res = inplace                                       \
-            ? (bitarrayobject *) Py_NewRef(self)            \
-            : bitarray_cp((bitarrayobject *) self);         \
+        if (inplace)                                        \
+            res = (bitarrayobject *) Py_NewRef(self);       \
+        else                                                \
+            res = bitarray_cp((bitarrayobject *) self);     \
                                                             \
         if (res)                                            \
             bitwise_lock_held(res,                          \
@@ -3689,9 +3690,10 @@ bitarray_ ## name (PyObject *self, PyObject *other)         \
         RAISE_IF_READONLY(self, NULL);                      \
                                                             \
     Py_BEGIN_CRITICAL_SECTION(self);                        \
-    res = inplace                                           \
-        ? (bitarrayobject *) Py_NewRef(self)                \
-        : bitarray_cp((bitarrayobject *) self);             \
+    if (inplace)                                            \
+        res = (bitarrayobject *) Py_NewRef(self);           \
+    else                                                    \
+        res = bitarray_cp((bitarrayobject *) self);         \
                                                             \
     if (res)                                                \
         shift_lock_held(res, k, *ostr == '>');              \
