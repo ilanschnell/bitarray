@@ -472,6 +472,61 @@ class FreeThreadedStressTests(unittest.TestCase):
         self.run_workers(holder, holder, resizer)
         self.assert_invariants(a)
 
+    def test_release_imported_buffer_concurrently(self):
+        "Concurrent release calls expose either the imported or empty state."
+        nbytes = min(NBITS // 8, 128)
+        payload = b"\x69" * nbytes
+        backing = bytearray(payload)
+        a = bitarray(buffer=backing)
+
+        def releaser():
+            for i in range(ROUNDS * 2):
+                a._release()
+                self.yield_periodically(i)
+
+        def reader():
+            for i in range(ROUNDS * 2):
+                self.assertIn(a.tobytes(), (payload, b""))
+                info = a.buffer_info()
+                self.assertIn((info.nbytes, info.imported),
+                              ((nbytes, True), (0, False)))
+                self.yield_periodically(i)
+
+        self.run_workers(releaser, releaser, reader, reader)
+        self.assertEqual(a, bitarray())
+        backing.extend(b"x")
+
+    def test_release_with_concurrent_exports(self):
+        "Release must not invalidate memoryviews acquired concurrently."
+        nbytes = min(NBITS // 8, 128)
+        payload = b"\x69" * nbytes
+        backing = bytearray(payload)
+        a = bitarray(buffer=backing)
+
+        def exporter():
+            for i in range(ROUNDS * 2):
+                view = memoryview(a)
+                try:
+                    self.assertIn(view.nbytes, (0, nbytes))
+                    if view.nbytes:
+                        self.assertEqual(view.tobytes(), payload)
+                    self.yield_periodically(i)
+                finally:
+                    view.release()
+
+        def releaser():
+            for i in range(ROUNDS * 3):
+                try:
+                    a._release()
+                except BufferError:
+                    pass
+                self.yield_periodically(i)
+
+        self.run_workers(exporter, exporter, releaser, releaser)
+        a._release()
+        self.assertEqual(a, bitarray())
+        backing.extend(b"x")
+
     def test_unrelated_buffer_aliases_do_not_crash(self):
         "Independent locks cannot ensure coherent aliases, only memory safety."
         nbytes = min(NBITS // 8, 128)

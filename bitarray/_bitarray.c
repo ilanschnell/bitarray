@@ -2386,6 +2386,40 @@ bitarray_freeze(bitarrayobject *self)
     Py_RETURN_NONE;
 }
 
+/* private method - release imported buffer and clear bitarray */
+static PyObject *
+bitarray_release(bitarrayobject *self)
+{
+    Py_buffer *buffer = NULL;
+    int ret = 0;
+
+    Py_BEGIN_CRITICAL_SECTION(self);
+    if (self->buffer) {
+        if (self->ob_exports == 0) {
+            buffer = self->buffer;
+            self->buffer = NULL;
+            self->ob_item = NULL;
+            Py_SET_SIZE(self, 0);
+            self->allocated = 0;
+            self->nbits = 0;
+        }
+        else {
+            PyErr_SetString(PyExc_BufferError, "cannot release imported "
+                            "buffer when also exporting buffers");
+            ret = -1;
+        }
+    }
+    Py_END_CRITICAL_SECTION();
+
+    if (ret < 0)
+        return NULL;
+    if (buffer) {
+        PyBuffer_Release(buffer);
+        PyMem_Free(buffer);
+    }
+    Py_RETURN_NONE;
+}
+
 /* -------- bitarray methods exposed in debug mode for testing ---------- */
 
 #ifndef NDEBUG
@@ -4804,6 +4838,7 @@ static PyMethodDef bitarray_methods[] = {
     {"__sizeof__",   (PyCFunction) bitarray_sizeof,      METH_NOARGS,
      sizeof_doc},
     {"_freeze",      (PyCFunction) bitarray_freeze,      METH_NOARGS,  0},
+    {"_release",     (PyCFunction) bitarray_release,     METH_NOARGS,  0},
 
 #ifndef NDEBUG
     /* functionality exposed in debug mode for testing */

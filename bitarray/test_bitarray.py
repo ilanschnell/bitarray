@@ -4722,6 +4722,23 @@ class FileTests(unittest.TestCase, Util):
 
         self.assertEqual(self.read_file(), 1000 * b'\x33')
 
+    def test_mmap_release(self):
+        with open(self.tmpfname, 'wb') as fo:
+            fo.write(100 * b'\0')
+
+        with open(self.tmpfname, 'r+b') as f:
+            with mmap.mmap(f.fileno(), 0) as mapping:
+                a = bitarray(buffer=mapping, endian='big')
+                info = a.buffer_info()
+                self.assertFalse(info.readonly)
+                self.assertTrue(info.imported)
+                self.assertFalse(a.any())
+                a[::8] = True
+                # release the exported buffer before closing the mmap
+                a._release()
+
+        self.assertEqual(self.read_file(), 100 * b'\x80')
+
     @unittest.skipIf(is_pypy, "skip test on PyPy")
     def test_mmap_readonly(self):
         with open(self.tmpfname, 'wb') as fo:
@@ -5535,6 +5552,57 @@ class BufferImportTests(unittest.TestCase, Util):
         self.assertRaises(BufferError, a.remove, 1)
         self.assertRaises(BufferError, a.__delitem__, 0)
         self.check_obj(a)
+
+
+class ReleaseBufferTests(unittest.TestCase, Util):
+
+    def test_release(self):
+        b = bytearray(b'ab')
+        a = bitarray(buffer=b)
+        self.assertTrue(a.buffer_info().imported)
+        self.assertEqual(len(a), 16)
+        for _ in range(2):
+            a._release()
+            self.assertFalse(a.buffer_info().imported)
+            self.assertEqual(len(a), 0)
+            self.check_obj(a)
+        b.extend(b"c")
+
+    def test_not_imported(self):
+        s = "01111011110011"
+        a = bitarray(s)
+        a._release()
+        self.assertEqual(a.to01(), s)
+        v = memoryview(a)
+        a._release()
+        self.assertEqual(a.to01(), s)
+
+    def test_readonly(self):
+        a = bitarray(buffer=b"ab")
+        a._release()
+        self.assertTrue(a.readonly)
+        self.assertEqual(len(a), 0)
+
+    def test_frozenbitarray(self):
+        a = frozenbitarray(buffer=b"ab")
+        self.assertTrue(a.readonly)
+        self.assertRaises(TypeError, a._release)
+
+    def test_export(self):
+        b = bytearray([123, 86])
+        a = bitarray(buffer=b)
+        v = memoryview(a)
+        for _ in range(2):
+            info = a.buffer_info()
+            self.assertEqual(info.alloc, 0)
+            self.assertTrue(info.imported)
+            self.assertEqual(info.exports, 1)
+            self.assertEqual(len(a), 16)
+            self.assertRaises(BufferError, a._release)
+            self.check_obj(a)
+        v.release()
+        a._release()
+
 
 # --------------------------- Buffer Export ---------------------------------
 
