@@ -4,7 +4,7 @@
 
    Author: Ilan Schnell
 */
-#define BITARRAY_VERSION  "3.12.6"
+#define BITARRAY_VERSION  "3.13.0"
 
 #ifdef STDC_HEADERS
 #  include <stddef.h>

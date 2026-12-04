@@ -12,6 +12,7 @@ import array
 import base64
 import binascii
 import operator
+import shutil
 import struct
 import tempfile
 import unittest
@@ -29,7 +30,7 @@ from bitarray.test_bitarray import (Util, is_pypy, is_sparc, urandom_2,
 
 from bitarray.util import (
     zeros, ones, urandom, random_k, random_p, pprint, strip, count_n,
-    parity, gen_primes, sum_indices, xor_indices,
+    parity, gen_primes, sum_indices, xor_indices, mmap_bitarray,
     count_and, count_or, count_xor, any_and, subset,
     correspond_all, byteswap, intervals,
     serialize, deserialize, ba2hex, hex2ba, ba2base, base2ba,
@@ -303,6 +304,50 @@ class Random_P_Tests(unittest.TestCase):
             self.assertNotEqual(item0, item1)
         # initialize seed with current system time again
         seed()
+
+# ---------------------------  mmap_bitarray  -------------------------------
+
+class MmapBitarrayTests(unittest.TestCase):
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+        self.tmppath = os.path.join(self.tmpdir, 'mmap.bin')
+        with open(self.tmppath, 'wb') as fo:
+            fo.write(100 * b'ABC')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmpdir)
+
+    def test_read_only(self):
+        for endian in ENDIANS:
+            with mmap_bitarray(self.tmppath, 'rb', endian) as a:
+                self.assertEqual(len(a), 2400)
+                self.assertEqual(a.endian, endian)
+                self.assertEqual(bytes(a[1200:1224]), b'ABC')
+                self.assertEqual(a.count(), 100 * (2 + 3 + 2))
+                self.assertTrue(a.readonly)
+                self.assertRaises(TypeError, a.__setitem__, 10, 1)
+                self.assertRaises(TypeError, a.append, 1)
+
+            self.assertEqual(len(a), 0)
+            self.assertEqual(a.endian, endian)
+
+    def test_read_write(self):
+        with mmap_bitarray(self.tmppath, endian='big') as a:
+            self.assertIs(type(a), bitarray)
+            self.assertEqual(len(a), 2400)
+            self.assertEqual(bytes(a[1200:1224]), b'ABC')
+            self.assertFalse(a.readonly)
+            a[1::8] = 0
+            self.assertEqual(a.count(), 100 * (1 + 2 + 1))
+            self.assertRaises(BufferError, a.append, 1)
+
+        self.assertEqual(len(a), 0)
+
+    def test_errors(self):
+        self.assertRaises(TypeError, mmap_bitarray)
+        cm = mmap_bitarray(self.tmppath, 'rbb')
+        self.assertRaises(ValueError, cm.__enter__)
 
 
 # ----------------------------  gen_primes()  -------------------------------

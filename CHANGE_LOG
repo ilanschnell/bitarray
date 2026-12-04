@@ -1,5 +1,7 @@
-20XX-XX-XX  3.12.6:
+20XX-XX-XX  3.13.0:
 -------------------
+  * add `util.mmap_bitarray`, a context manager for a bitarray backed by
+    a memory-mapped file.
 
 
 2026-12-02  3.12.5:

@@ -8,9 +8,11 @@ Useful utilities for working with bitarrays.
 import os
 import sys
 import math
+import mmap
 import random
 import operator
 import itertools
+from contextlib import contextmanager
 
 from bitarray import bitarray, frozenbitarray, bits2bytes
 
@@ -30,7 +32,7 @@ import bitarray._util as _util
 
 __all__ = [
     'zeros', 'ones', 'urandom', 'random_k', 'random_p', 'gen_primes',
-    'pprint', 'strip', 'count_n',
+    'mmap_bitarray', 'pprint', 'strip', 'count_n',
     'parity', 'sum_indices', 'xor_indices',
     'count_and', 'count_or', 'count_xor', 'any_and', 'subset',
     'correspond_all', 'byteswap', 'intervals',
@@ -255,6 +257,32 @@ class _Random:
             a &= self.random_p(x)
 
         return a
+
+
+@contextmanager
+def mmap_bitarray(path, mode='r+b', endian=None):
+    """mmap_bitarray(path, mode='r+b', endian=None) -> contextmanager
+
+Return a context manager for a bitarray backed by a memory-mapped file.
+
+The mode must be 'rb' or 'r+b'.  The bitarray is read-only when the file is
+opened using 'rb'.  On leaving the context, the bitarray is released and
+becomes empty.
+"""
+    if mode == 'rb':
+        access = mmap.ACCESS_READ
+    elif mode == 'r+b':
+        access = mmap.ACCESS_WRITE
+    else:
+        raise ValueError("mode must be 'rb' or 'r+b'")
+
+    with open(path, mode) as f:
+        with mmap.mmap(f.fileno(), 0, access=access) as mapping:
+            a = bitarray(buffer=mapping, endian=endian)
+            try:
+                yield a
+            finally:
+                a._release()
 
 
 def gen_primes(__n, endian=None, odd=False):

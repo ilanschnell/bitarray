@@ -1,8 +1,10 @@
 # Copyright (c) 2021 - 2026, Ilan Schnell; All Rights Reserved
 
+import os
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
-from typing import Any, AnyStr, TextIO, Optional, Union
+from contextlib import contextmanager
+from typing import Any, AnyStr, TextIO, Optional, Union, ContextManager
 
 from bitarray import bitarray, BytesLike, CodeDict
 
@@ -20,6 +22,10 @@ def random_p(n: int,
 def random_k(n: int,
              k: int,
              endian: Optional[str] = ...) -> bitarray: ...
+def mmap_bitarray(path: Union[AnyStr, os.PathLike[AnyStr]],
+                  mode: str = ...,
+                  endian: Optional[str] = ...,
+                  ) -> ContextManager[bitarray]: ...
 def gen_primes(n: int,
                endian: Optional[str] = ...,
                odd: Optional[bool] = ...) -> bitarray: ...
