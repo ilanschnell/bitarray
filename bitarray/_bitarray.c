@@ -2391,11 +2391,16 @@ static PyObject *
 bitarray_release(bitarrayobject *self)
 {
     Py_buffer *buffer = NULL;
-    int ret = 0;
+    int error = 0;
 
     Py_BEGIN_CRITICAL_SECTION(self);
     if (self->buffer) {
-        if (self->ob_exports == 0) {
+        if (self->ob_exports > 0) {
+            PyErr_SetString(PyExc_BufferError, "cannot release imported "
+                            "buffer when also exporting buffers");
+            error = 1;
+        }
+        else {
             buffer = self->buffer;
             self->buffer = NULL;
             self->ob_item = NULL;
@@ -2403,15 +2408,10 @@ bitarray_release(bitarrayobject *self)
             self->allocated = 0;
             self->nbits = 0;
         }
-        else {
-            PyErr_SetString(PyExc_BufferError, "cannot release imported "
-                            "buffer when also exporting buffers");
-            ret = -1;
-        }
     }
     Py_END_CRITICAL_SECTION();
 
-    if (ret < 0)
+    if (error)
         return NULL;
     if (buffer) {
         PyBuffer_Release(buffer);
