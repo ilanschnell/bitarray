@@ -4701,8 +4701,7 @@ class FileTests(unittest.TestCase, Util):
                 self.assertTrue(info.imported)
                 self.assertEqual(a, zeros(8000))
                 a[::2] = True
-                # not sure this is necessary, without 'del a', I get:
-                # BufferError: cannot close exported pointers exist
+                # release the exported buffer before closing the mmap
                 del a
 
         self.assertEqual(self.read_file(), 1000 * b'\x55')
