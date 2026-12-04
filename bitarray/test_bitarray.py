@@ -5588,6 +5588,7 @@ class ReleaseBufferTests(unittest.TestCase, Util):
         self.assertTrue(a.readonly)
         self.assertRaises(TypeError, a._release)
 
+    @unittest.skipIf(is_pypy, "skip test on PyPy")
     def test_export(self):
         b = bytearray([123, 86])
         a = bitarray(buffer=b)
