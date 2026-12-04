@@ -1,7 +1,8 @@
 20XX-XX-XX  3.13.0:
 -------------------
   * add `util.mmap_bitarray`, a context manager for a bitarray backed by
-    a memory-mapped file.
+    a memory-mapped file
+  * fix a thread-safety issue in `.buffer_info()`
 
 
 2026-12-02  3.12.5:
