@@ -1141,26 +1141,34 @@ static PyObject *
 bitarray_buffer_info(bitarrayobject *self)
 {
     PyObject *info, *address, *readonly, *imported, *res = NULL;
+    void *ob_item;
+    Py_ssize_t nbytes, padbits, allocated;
+    int endian, is_readonly, is_imported, exports;
 
     info = bitarray_module_attr("BufferInfo");
     if (info == NULL)
         return NULL;
 
-    address = PyLong_FromVoidPtr((void *) self->ob_item);
-    readonly = PyBool_FromLong(self->readonly);
-    imported = PyBool_FromLong(self->buffer ? 1 : 0);
+    Py_BEGIN_CRITICAL_SECTION(self);
+    ob_item = self->ob_item;
+    nbytes = Py_SIZE(self);
+    endian = self->endian;
+    padbits = PADBITS(self);
+    allocated = self->allocated;
+    is_readonly = self->readonly;
+    is_imported = self->buffer ? 1 : 0;
+    exports = self->ob_exports;
+    Py_END_CRITICAL_SECTION();
+
+    address = PyLong_FromVoidPtr(ob_item);
+    readonly = PyBool_FromLong(is_readonly);
+    imported = PyBool_FromLong(is_imported);
     if (address == NULL || readonly == NULL || imported == NULL)
         goto finish;
 
     res = PyObject_CallFunction(info, "OnsnnOOi",
-                                address,
-                                Py_SIZE(self),
-                                ENDIAN_STR(self->endian),
-                                PADBITS(self),
-                                self->allocated,
-                                readonly,
-                                imported,
-                                self->ob_exports);
+                                address, nbytes, ENDIAN_STR(endian), padbits,
+                                allocated, readonly, imported, exports);
  finish:
     Py_XDECREF(address);
     Py_XDECREF(readonly);
