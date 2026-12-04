@@ -136,6 +136,8 @@ of ``a``'s buffer:
     >>> assert b[8 * 0x10000] == 1
     >>> assert a[8 * 0x20000] == 1
 
-Finally, importing buffers allows creating bitarrays that are memory mapped
-to a file.  Please see the `mmapped-file.py <../examples/mmapped-file.py>`__
-example.
+Importing buffers allows creating bitarrays that are memory mapped.
+In bitarray 3.13 a utility function ``bitarray.util.mmap_bitarray()``
+was introduced that provides a context manager for creating a bitarray
+backed directly by a memory-mapped file.
+See the `mmapped-file.py <../examples/mmapped-file.py>`__ example.
