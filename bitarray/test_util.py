@@ -30,7 +30,7 @@ from bitarray.test_bitarray import (Util, is_pypy, is_sparc, urandom_2,
 
 from bitarray.util import (
     zeros, ones, urandom, random_k, random_p, pprint, strip, count_n,
-    parity, gen_primes, sum_indices, xor_indices, mmap_bitarray,
+    parity, gen_primes, sum_indices, prefix_xor, xor_indices, mmap_bitarray,
     count_and, count_or, count_xor, any_and, subset,
     correspond_all, byteswap, intervals,
     serialize, deserialize, ba2hex, hex2ba, ba2base, base2ba,
@@ -1231,7 +1231,62 @@ class SumIndicesTests(unittest.TestCase):
             mode = randint(1, 2)
             self.check_sparse(n, k, mode)
 
-# ---------------------------------------------------------------------------
+# ------------------------------- prefix_xor() ------------------------------
+
+class PrefixXorTests(unittest.TestCase, Util):
+
+    @staticmethod
+    def reference(a):
+        b = bitarray(endian=a.endian)
+        value = 0
+        for bit in a:
+            value ^= bit
+            b.append(value)
+        return b
+
+    def check_result(self, a):
+        aa = a.copy()
+        b = prefix_xor(a)
+        self.assertEQUAL(b, self.reference(a))
+        self.assertIs(type(b), bitarray)
+        self.assertEQUAL(prefix_xor((a >> 1) ^ a), a)
+        self.assertEQUAL(a, aa)
+
+    def test_explicit(self):
+        for s, r in [("", ""), ("0", "0"), ("1", "1"),
+                     ("00", "00"), ("01", "01"),
+                     ("10", "11"), ("11", "10"),
+                     ("10110", "11011")]:
+            for endian in ENDIANS:
+                for cls in bitarray, frozenbitarray:
+                    a = cls(s, endian)
+                    self.assertEQUAL(prefix_xor(a), bitarray(r, endian))
+
+    def test_bytes(self):
+        for endian in ENDIANS:
+            for i in range(256):
+                self.check_result(bitarray(bytes([i]), endian))
+
+    def test_partial_bytes(self):
+        for n in range(1, 40):
+            for endian in ENDIANS:
+                self.check_result(urandom_2(n, endian))
+
+    def test_random(self):
+        for a in self.randombitarrays():
+            self.check_result(a)
+            self.check_result(frozenbitarray(a))
+
+        for endian in ENDIANS:
+            self.check_result(urandom_2(100_000, endian))
+
+    def test_wrong_args(self):
+        self.assertRaises(TypeError, prefix_xor)
+        self.assertRaises(TypeError, prefix_xor, "")
+        self.assertRaises(TypeError, prefix_xor, 1)
+        self.assertRaises(TypeError, prefix_xor, bitarray(), 1)
+
+# ------------------------------  xor_indices()  ----------------------------
 
 class XoredIndicesTests(unittest.TestCase, Util):
 

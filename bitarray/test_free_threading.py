@@ -30,7 +30,7 @@ from bitarray import bitarray, decodetree, frozenbitarray
 from bitarray.util import (
     any_and, ba2base, ba2hex, base2ba, byteswap,
     canonical_decode, correspond_all, count_and, count_n,
-    count_or, count_xor, deserialize, hex2ba, parity,
+    count_or, count_xor, deserialize, hex2ba, parity, prefix_xor,
     rl_encode, rl_decode,
     sc_decode, sc_encode, serialize, subset,
     vl_decode, vl_encode, xor_indices,
@@ -264,6 +264,7 @@ class FreeThreadedStressTests(unittest.TestCase):
                 lambda: operator.invert(a),
                 lambda: operator.mul(a, 2),
                 lambda: a.buffer_info(),
+                lambda: prefix_xor(a),
                 lambda: serialize(a),
                 lambda: sc_encode(a),
                 lambda: rl_encode(a),
@@ -716,6 +717,9 @@ class FreeThreadedStressTests(unittest.TestCase):
         hex_one = "f" * (nbits // 4)
         base_zero = "0" * nbits
         base_one = "1" * nbits
+        prefix_zero = bitarray(nbits, a.endian)
+        prefix_zero.setall(0)
+        prefix_one = bitarray("10" * (nbits // 2), a.endian)
 
         def writer():
             for i in range(ROUNDS * 2):
@@ -727,6 +731,7 @@ class FreeThreadedStressTests(unittest.TestCase):
                 self.assertIn(ba2hex(a), (hex_zero, hex_one))
                 self.assertIn(ba2base(2, a), (base_zero, base_one))
                 self.assertIn(parity(a), (0, 1))
+                self.assertIn(prefix_xor(a), (prefix_zero, prefix_one))
                 self.assertIsInstance(xor_indices(a), int)
                 self.assertIsInstance(ssqi(a), int)
                 self.assertIsInstance(ssqi(a, 2), int)

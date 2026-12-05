@@ -293,11 +293,36 @@ Return parity of bitarray `a`.\n\
 `parity(a)` is equivalent to `a.count() % 2` but more efficient.");
 
 
+static void
+setup_prefix_xor(char table[2][256])
+{
+    int k;
+
+    for (k = 0; k < 256; k++) {
+        unsigned int x;
+
+        /* little-endian bit order */
+        x = k;
+        x ^= x << 1;
+        x ^= x << 2;
+        x ^= x << 4;
+        table[0][k] = (char) x;
+
+        /* big-endian bit order */
+        x = k;
+        x ^= x >> 1;
+        x ^= x >> 2;
+        x ^= x >> 4;
+        table[1][k] = (char) x;
+    }
+}
+
 static char count_table[256];
 static char parity_table[256];
 static char sum_table[2][256];
 static char sum_sqr_table[2][256];
 static char xor_table[2][256];
+static char prefix_xor_table[2][256];
 
 static void
 setup_misc_tables(void)
@@ -310,7 +335,57 @@ setup_misc_tables(void)
     setup_table(sum_sqr_table[1], 'S');
     setup_table(xor_table[0], 'x');
     setup_table(xor_table[1], 'X');
+    setup_prefix_xor(prefix_xor_table);
 }
+
+
+static bitarrayobject *
+prefix_xor_lock_held(bitarrayobject *a)
+{
+    const int be = IS_BE(a);
+    const unsigned char last = be ? 0x01 : 0x80;
+    bitarrayobject *res;
+    Py_ssize_t i;
+    unsigned char c, x, carry = 0;
+
+    res = new_bitarray(a->nbits, Py_None, -1);
+    if (res == NULL)
+        return NULL;
+    res->endian = a->endian;
+
+    for (i = 0; i < Py_SIZE(a); i++) {
+        x = (unsigned char) a->ob_item[i];
+        c = (unsigned char) prefix_xor_table[be][x];
+        if (carry)
+            c = (unsigned char) ~c;
+        res->ob_item[i] = (char) c;
+        carry = c & last;
+    }
+    set_padbits(res);
+    return res;
+}
+
+static PyObject *
+prefix_xor(PyObject *module, PyObject *obj)
+{
+    bitarrayobject *res;
+
+    if (ensure_bitarray(obj) < 0)
+        return NULL;
+
+    Py_BEGIN_CRITICAL_SECTION(obj);
+    res = prefix_xor_lock_held((bitarrayobject *) obj);
+    Py_END_CRITICAL_SECTION();
+
+    return (PyObject *) res;
+}
+
+PyDoc_STRVAR(prefix_xor_doc,
+"prefix_xor(a, /) -> bitarray\n\
+\n\
+Return the cumulative XOR of the bits in bitarray `a`.  The value at index\n\
+`i` in the result equals the XOR of all bits in `a` through index `i`.");
+
 
 /* Internal function, similar to sum_indices(), but bitarrays are limited
    in size.  For details see: devel/test_sum_indices.py
@@ -2823,6 +2898,8 @@ static PyMethodDef module_functions[] = {
      count_n_doc},
     {"parity",           (PyCFunction) parity,           METH_O,
      parity_doc},
+    {"prefix_xor",       (PyCFunction) prefix_xor,       METH_O,
+     prefix_xor_doc},
     {"xor_indices",      (PyCFunction) xor_indices,      METH_O,
      xor_indices_doc},
     {"count_and",        (PyCFunction) count_and,        METH_VARARGS,
