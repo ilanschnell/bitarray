@@ -65,6 +65,7 @@ NEW_IN = {
     'util.intervals':         '2.7',
     'util.ones':              '2.9',
     'util.parity':            '1.9',
+    'util.adjacent_xor':     '3.13',
     'util.prefix_xor':       '3.13',
     'util.sum_indices':      ['3.6',
                               '3.7: add optional mode argument'],

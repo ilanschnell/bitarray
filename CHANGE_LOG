@@ -3,6 +3,7 @@
   * add `util.mmap_bitarray`, a context manager for a bitarray backed by
     a memory-mapped file
   * add `util.prefix_xor()` for computing cumulative bit parity
+  * add `util.adjacent_xor()`, the inverse of `util.prefix_xor()`
   * fix a thread-safety issue in `.buffer_info()`
 
 

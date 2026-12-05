@@ -340,6 +340,55 @@ setup_misc_tables(void)
 
 
 static bitarrayobject *
+adjacent_xor_lock_held(bitarrayobject *a)
+{
+    const int be = IS_BE(a);
+    const unsigned char first = be ? 0x80 : 0x01;
+    const unsigned char last = be ? 0x01 : 0x80;
+    bitarrayobject *res;
+    Py_ssize_t i;
+    unsigned char c, x, carry = 0;
+
+    res = new_bitarray(a->nbits, Py_None, -1);
+    if (res == NULL)
+        return NULL;
+    res->endian = a->endian;
+
+    for (i = 0; i < Py_SIZE(a); i++) {
+        x = (unsigned char) a->ob_item[i];
+        c = (unsigned char) (be ? x ^ (x >> 1) : x ^ (x << 1));
+        if (carry)
+            c ^= first;
+        res->ob_item[i] = (char) c;
+        carry = x & last;
+    }
+    set_padbits(res);
+    return res;
+}
+
+static PyObject *
+adjacent_xor(PyObject *module, PyObject *obj)
+{
+    bitarrayobject *res;
+
+    if (ensure_bitarray(obj) < 0)
+        return NULL;
+
+    Py_BEGIN_CRITICAL_SECTION(obj);
+    res = adjacent_xor_lock_held((bitarrayobject *) obj);
+    Py_END_CRITICAL_SECTION();
+
+    return (PyObject *) res;
+}
+
+PyDoc_STRVAR(adjacent_xor_doc,
+"adjacent_xor(a, /) -> bitarray\n\
+\n\
+Return a bitarray whose first bit equals `a[0]` and whose remaining bits\n\
+equal the XOR of adjacent bits in `a`.");
+
+
+static bitarrayobject *
 prefix_xor_lock_held(bitarrayobject *a)
 {
     const int be = IS_BE(a);
@@ -2898,6 +2947,8 @@ static PyMethodDef module_functions[] = {
      count_n_doc},
     {"parity",           (PyCFunction) parity,           METH_O,
      parity_doc},
+    {"adjacent_xor",     (PyCFunction) adjacent_xor,     METH_O,
+     adjacent_xor_doc},
     {"prefix_xor",       (PyCFunction) prefix_xor,       METH_O,
      prefix_xor_doc},
     {"xor_indices",      (PyCFunction) xor_indices,      METH_O,

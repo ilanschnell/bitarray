@@ -30,7 +30,8 @@ from bitarray.test_bitarray import (Util, is_pypy, is_sparc, urandom_2,
 
 from bitarray.util import (
     zeros, ones, urandom, random_k, random_p, pprint, strip, count_n,
-    parity, gen_primes, sum_indices, prefix_xor, xor_indices, mmap_bitarray,
+    parity, gen_primes, sum_indices, adjacent_xor, prefix_xor, xor_indices,
+    mmap_bitarray,
     count_and, count_or, count_xor, any_and, subset,
     correspond_all, byteswap, intervals,
     serialize, deserialize, ba2hex, hex2ba, ba2base, base2ba,
@@ -1231,12 +1232,12 @@ class SumIndicesTests(unittest.TestCase):
             mode = randint(1, 2)
             self.check_sparse(n, k, mode)
 
-# ------------------------------- prefix_xor() ------------------------------
+# ---------------------  adjacent_xor() / prefix_xor() ----------------------
 
-class PrefixXorTests(unittest.TestCase, Util):
+class AdjacentPrefixXorTests(unittest.TestCase, Util):
 
     @staticmethod
-    def reference(a):
+    def prefix_reference(a):
         b = bitarray(endian=a.endian)
         value = 0
         for bit in a:
@@ -1244,12 +1245,27 @@ class PrefixXorTests(unittest.TestCase, Util):
             b.append(value)
         return b
 
+    @staticmethod
+    def adjacent_reference(a):
+        b = bitarray(endian=a.endian)
+        previous = 0
+        for bit in a:
+            b.append(previous ^ bit)
+            previous = bit
+        return b
+
     def check_result(self, a):
         aa = a.copy()
-        b = prefix_xor(a)
-        self.assertEQUAL(b, self.reference(a))
+        b = adjacent_xor(a)
+        self.assertEQUAL(b, self.adjacent_reference(a))
         self.assertIs(type(b), bitarray)
-        self.assertEQUAL(prefix_xor((a >> 1) ^ a), a)
+
+        b = prefix_xor(a)
+        self.assertEQUAL(b, self.prefix_reference(a))
+        self.assertIs(type(b), bitarray)
+
+        self.assertEQUAL(prefix_xor(adjacent_xor(a)), a)
+        self.assertEQUAL(adjacent_xor(prefix_xor(a)), a)
         self.assertEQUAL(a, aa)
 
     def test_explicit(self):
@@ -1260,7 +1276,9 @@ class PrefixXorTests(unittest.TestCase, Util):
             for endian in ENDIANS:
                 for cls in bitarray, frozenbitarray:
                     a = cls(s, endian)
-                    self.assertEQUAL(prefix_xor(a), bitarray(r, endian))
+                    b = cls(r, endian)
+                    self.assertEQUAL(prefix_xor(a), b)
+                    self.assertEQUAL(adjacent_xor(b), a)
 
     def test_bytes(self):
         for endian in ENDIANS:
@@ -1281,10 +1299,11 @@ class PrefixXorTests(unittest.TestCase, Util):
             self.check_result(urandom_2(100_000, endian))
 
     def test_wrong_args(self):
-        self.assertRaises(TypeError, prefix_xor)
-        self.assertRaises(TypeError, prefix_xor, "")
-        self.assertRaises(TypeError, prefix_xor, 1)
-        self.assertRaises(TypeError, prefix_xor, bitarray(), 1)
+        for func in adjacent_xor, prefix_xor:
+            self.assertRaises(TypeError, func)
+            self.assertRaises(TypeError, func, "")
+            self.assertRaises(TypeError, func, 1)
+            self.assertRaises(TypeError, func, bitarray(), 1)
 
 # ------------------------------  xor_indices()  ----------------------------
 

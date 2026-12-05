@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from bitarray import bitarray, frozenbitarray, bits2bytes
 
 from bitarray._util import (
-    zeros, ones, count_n, parity, prefix_xor, xor_indices,
+    zeros, ones, count_n, parity, adjacent_xor, prefix_xor, xor_indices,
     count_and, count_or, count_xor, any_and, subset,
     correspond_all, byteswap,
     serialize, deserialize,
@@ -33,7 +33,7 @@ import bitarray._util as _util
 __all__ = [
     'zeros', 'ones', 'urandom', 'random_k', 'random_p', 'gen_primes',
     'mmap_bitarray', 'pprint', 'strip', 'count_n',
-    'parity', 'prefix_xor', 'sum_indices', 'xor_indices',
+    'parity', 'adjacent_xor', 'prefix_xor', 'sum_indices', 'xor_indices',
     'count_and', 'count_or', 'count_xor', 'any_and', 'subset',
     'correspond_all', 'byteswap', 'intervals',
     'ba2hex', 'hex2ba',

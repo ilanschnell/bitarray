@@ -28,7 +28,7 @@ assert sysconfig.get_config_var("Py_GIL_DISABLED")
 
 from bitarray import bitarray, decodetree, frozenbitarray
 from bitarray.util import (
-    any_and, ba2base, ba2hex, base2ba, byteswap,
+    adjacent_xor, any_and, ba2base, ba2hex, base2ba, byteswap,
     canonical_decode, correspond_all, count_and, count_n,
     count_or, count_xor, deserialize, hex2ba, parity, prefix_xor,
     rl_encode, rl_decode,
@@ -264,6 +264,7 @@ class FreeThreadedStressTests(unittest.TestCase):
                 lambda: operator.invert(a),
                 lambda: operator.mul(a, 2),
                 lambda: a.buffer_info(),
+                lambda: adjacent_xor(a),
                 lambda: prefix_xor(a),
                 lambda: serialize(a),
                 lambda: sc_encode(a),
@@ -720,6 +721,9 @@ class FreeThreadedStressTests(unittest.TestCase):
         prefix_zero = bitarray(nbits, a.endian)
         prefix_zero.setall(0)
         prefix_one = bitarray("10" * (nbits // 2), a.endian)
+        adjacent_one = bitarray(nbits, a.endian)
+        adjacent_one.setall(0)
+        adjacent_one[0] = 1
 
         def writer():
             for i in range(ROUNDS * 2):
@@ -731,6 +735,7 @@ class FreeThreadedStressTests(unittest.TestCase):
                 self.assertIn(ba2hex(a), (hex_zero, hex_one))
                 self.assertIn(ba2base(2, a), (base_zero, base_one))
                 self.assertIn(parity(a), (0, 1))
+                self.assertIn(adjacent_xor(a), (prefix_zero, adjacent_one))
                 self.assertIn(prefix_xor(a), (prefix_zero, prefix_one))
                 self.assertIsInstance(xor_indices(a), int)
                 self.assertIsInstance(ssqi(a), int)
