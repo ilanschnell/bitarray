@@ -1,6 +1,8 @@
+import operator
 import unittest
+from functools import reduce
 
-from bitarray.util import (adjacent_xor, prefix_xor, count_xor,
+from bitarray.util import (adjacent_xor, prefix_xor, count_xor, xor_indices,
                            parity, urandom)
 
 
@@ -41,8 +43,23 @@ class Tests(unittest.TestCase):
         for n in range(1000):
             a = urandom(n)
             b = urandom(n)
-            for func in adjacent_xor, prefix_xor:
+            for func in adjacent_xor, prefix_xor, xor_indices:
                 self.assertEqual(func(a ^ b), func(a) ^ func(b))
+
+    def test_indices(self):
+        for n in range(100):
+            a = urandom(n)
+            # Since: adjacent_xor(a) == a ^ (a >> 1)
+            self.assertEqual(xor_indices(adjacent_xor(a)),
+                             xor_indices(a) ^ xor_indices(a >> 1))
+
+            # Each set bit at index i contributes ones from i through the end
+            # of prefix_xor(a), and therefore XOR(range(i, len(a))).
+            self.assertEqual(xor_indices(prefix_xor(a)),
+                             reduce(operator.xor, (
+                                 reduce(operator.xor, range(i, len(a)), 0)
+                                 for i in a.search(1)
+                             ), 0))
 
 
 if __name__ == '__main__':
