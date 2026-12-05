@@ -385,7 +385,8 @@ PyDoc_STRVAR(adjacent_xor_doc,
 "adjacent_xor(a, /) -> bitarray\n\
 \n\
 Return a bitarray whose first bit equals `a[0]` and whose remaining bits\n\
-equal the XOR of adjacent bits in `a`.");
+equal the XOR of adjacent bits in `a`.\n\
+Basically equivalent to `(a >> 1) ^ a`.");
 
 
 static bitarrayobject *
