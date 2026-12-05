@@ -384,9 +384,9 @@ adjacent_xor(PyObject *module, PyObject *obj)
 PyDoc_STRVAR(adjacent_xor_doc,
 "adjacent_xor(a, /) -> bitarray\n\
 \n\
-Return a bitarray whose first bit equals `a[0]` and whose remaining bits\n\
-equal the XOR of adjacent bits in `a`.\n\
-Basically equivalent to `(a >> 1) ^ a`.");
+Return a bitarray in which each bit is the XOR of the corresponding bit in\n\
+`a` and the preceding bit, assuming a zero precedes `a[0]`.\n\
+Equivalent to `(a >> 1) ^ a`; its inverse is `prefix_xor()`.");
 
 
 static bitarrayobject *
@@ -434,7 +434,8 @@ PyDoc_STRVAR(prefix_xor_doc,
 "prefix_xor(a, /) -> bitarray\n\
 \n\
 Return the cumulative XOR of the bits in bitarray `a`.  The value at index\n\
-`i` in the result equals the XOR of all bits in `a` through index `i`.");
+`i` in the result equals the XOR of all bits in `a` through index `i`.\n\
+Its inverse is `adjacent_xor()`.");
 
 
 /* Internal function, similar to sum_indices(), but bitarrays are limited

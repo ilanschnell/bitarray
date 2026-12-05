@@ -46,6 +46,16 @@ class Tests(unittest.TestCase):
             for func in adjacent_xor, prefix_xor, xor_indices:
                 self.assertEqual(func(a ^ b), func(a) ^ func(b))
 
+    def test_period(self):
+        n = 100
+        k = 128  # power of two greater than or equal to n
+        for func in adjacent_xor, prefix_xor:
+            a = urandom(n)
+            b = a.copy()
+            for _ in range(k):
+                a = func(a)
+            self.assertEqual(a, b)
+
     def test_indices(self):
         for n in range(100):
             a = urandom(n)
