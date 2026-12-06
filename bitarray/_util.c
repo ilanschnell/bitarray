@@ -347,7 +347,7 @@ adjacent_xor_lock_held(bitarrayobject *a)
     const unsigned char last = be ? 0x01 : 0x80;
     bitarrayobject *res;
     Py_ssize_t i;
-    unsigned char c, x, carry = 0;
+    unsigned char carry = 0;
 
     res = new_bitarray(a->nbits, Py_None, -1);
     if (res == NULL)
@@ -355,8 +355,8 @@ adjacent_xor_lock_held(bitarrayobject *a)
     res->endian = a->endian;
 
     for (i = 0; i < Py_SIZE(a); i++) {
-        x = (unsigned char) a->ob_item[i];
-        c = (unsigned char) (be ? x ^ (x >> 1) : x ^ (x << 1));
+        unsigned char x = a->ob_item[i];
+        unsigned char c = be ? x ^ (x >> 1) : x ^ (x << 1);
         if (carry)
             c ^= first;
         res->ob_item[i] = (char) c;
@@ -396,7 +396,7 @@ prefix_xor_lock_held(bitarrayobject *a)
     const unsigned char last = be ? 0x01 : 0x80;
     bitarrayobject *res;
     Py_ssize_t i;
-    unsigned char c, x, carry = 0;
+    unsigned char carry = 0;
 
     res = new_bitarray(a->nbits, Py_None, -1);
     if (res == NULL)
@@ -404,10 +404,10 @@ prefix_xor_lock_held(bitarrayobject *a)
     res->endian = a->endian;
 
     for (i = 0; i < Py_SIZE(a); i++) {
-        x = (unsigned char) a->ob_item[i];
-        c = (unsigned char) prefix_xor_table[be][x];
+        unsigned char x = a->ob_item[i];
+        unsigned char c = prefix_xor_table[be][x];
         if (carry)
-            c = (unsigned char) ~c;
+            c = ~c;
         res->ob_item[i] = (char) c;
         carry = c & last;
     }
