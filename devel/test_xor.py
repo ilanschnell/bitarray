@@ -1,6 +1,7 @@
 import operator
 import unittest
 from functools import reduce
+from random import randint
 
 from bitarray.util import (adjacent_xor, prefix_xor, count_xor, xor_indices,
                            parity, urandom)
@@ -32,6 +33,16 @@ class Tests(unittest.TestCase):
             a = urandom(n)
             self.assertEqual(prefix_xor(a)[-1], parity(a))
             self.assertEqual(parity(adjacent_xor(a)), a[-1])
+
+    def test_parity_range(self):
+        n = 10_000
+        a = urandom(n)
+        p = prefix_xor(a)
+        p.insert(0, 0)
+        for _ in range(1000):
+            stop = randint(0, n)
+            start = randint(0, stop)
+            self.assertEqual(parity(a[start:stop]), p[start] ^ p[stop])
 
     def test_runs(self):
         for n in range(1, 1000):
