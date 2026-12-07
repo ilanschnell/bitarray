@@ -3576,7 +3576,7 @@ bitwise_lock_held(bitarrayobject *self,
                   bitarrayobject *other, const char oper)
 {
     const Py_ssize_t nbytes = Py_SIZE(self);
-    Py_ssize_t cwords, i;
+    Py_ssize_t cwords = 0, i;
     char *buff_s = self->ob_item;
     char *buff_o = other->ob_item;
     uint64_t *wbuff_s, *wbuff_o;
@@ -3590,9 +3590,6 @@ bitwise_lock_held(bitarrayobject *self,
         cwords = nbytes / 8;      /* complete aligned 64-bit words */
         wbuff_s = WBUFF(self);
         wbuff_o = WBUFF(other);
-    }
-    else {
-        cwords = 0;
     }
 
     switch (oper) {
