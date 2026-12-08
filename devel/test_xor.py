@@ -1,10 +1,10 @@
 import operator
 import unittest
 from functools import reduce
-from random import randint
+from random import randint, randrange
 
 from bitarray.util import (adjacent_xor, prefix_xor, count_xor, xor_indices,
-                           parity, ba2int, urandom)
+                           parity, ba2int, int2ba, urandom)
 
 
 class Tests(unittest.TestCase):
@@ -50,18 +50,28 @@ class Tests(unittest.TestCase):
             number_of_runs = adjacent_xor(a)[1:].count() + 1
             self.assertEqual(number_of_runs - 1, count_xor(a[:-1], a[1:]))
 
-    def test_linear(self):
+    def test_linear_xor(self):
         for n in range(1000):
             a = urandom(n)
             b = urandom(n)
             for f in adjacent_xor, prefix_xor, parity, xor_indices:
                 self.assertEqual(f(a ^ b), f(a) ^ f(b))
             if n > 0:
-                f = ba2int
-                self.assertEqual(f(a ^ b), f(a) ^ f(b))
+                self.assertEqual(ba2int(a ^ b), ba2int(a) ^ ba2int(b))
 
-            # translation invariance:
+    def test_linear_int2ba(self):
+        f = lambda i: int2ba(i, length=10)
+        for _ in range(1000):
+            i = randrange(1 << 10)
+            j = randrange(1 << 10)
+            self.assertEqual(f(i ^ j), f(i) ^ f(j))
+
+    def test_translation(self):
+        for n in range(1000):
+            a = urandom(n)
+            b = urandom(n)
             c = urandom(n)
+            # translation invariance:
             self.assertEqual(count_xor(a ^ c, b ^ c), count_xor(a, b))
 
     def test_period(self):
