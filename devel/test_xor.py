@@ -4,7 +4,7 @@ from functools import reduce
 from random import randint
 
 from bitarray.util import (adjacent_xor, prefix_xor, count_xor, xor_indices,
-                           parity, urandom)
+                           parity, ba2int, urandom)
 
 
 class Tests(unittest.TestCase):
@@ -54,8 +54,15 @@ class Tests(unittest.TestCase):
         for n in range(1000):
             a = urandom(n)
             b = urandom(n)
-            for func in adjacent_xor, prefix_xor, xor_indices:
-                self.assertEqual(func(a ^ b), func(a) ^ func(b))
+            for f in adjacent_xor, prefix_xor, parity, xor_indices:
+                self.assertEqual(f(a ^ b), f(a) ^ f(b))
+            if n > 0:
+                f = ba2int
+                self.assertEqual(f(a ^ b), f(a) ^ f(b))
+
+            # translation invariance:
+            c = urandom(n)
+            self.assertEqual(count_xor(a ^ c, b ^ c), count_xor(a, b))
 
     def test_period(self):
         n = 100
