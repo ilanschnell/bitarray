@@ -71,6 +71,8 @@ class Tests(unittest.TestCase):
             a = urandom(n)
             b = urandom(n)
             c = urandom(n)
+            # A common XOR translation leaves the difference unchanged:
+            self.assertEqual((a ^ c) ^ (b ^ c), a ^ b)
             # translation invariance:
             self.assertEqual(count_xor(a ^ c, b ^ c), count_xor(a, b))
             for f in adjacent_xor, prefix_xor, parity, xor_indices:
