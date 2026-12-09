@@ -56,7 +56,7 @@ class Tests(unittest.TestCase):
             b = urandom(n)
             for f in adjacent_xor, prefix_xor, parity, xor_indices:
                 self.assertEqual(f(a ^ b), f(a) ^ f(b))
-            if n > 0:
+            if n:
                 self.assertEqual(ba2int(a ^ b), ba2int(a) ^ ba2int(b))
 
     def test_linear_int2ba(self):
@@ -73,6 +73,11 @@ class Tests(unittest.TestCase):
             c = urandom(n)
             # translation invariance:
             self.assertEqual(count_xor(a ^ c, b ^ c), count_xor(a, b))
+            for f in adjacent_xor, prefix_xor, parity, xor_indices:
+                self.assertEqual(f(a ^ c) ^ f(b ^ c), f(a) ^ f(b))
+            if n:
+                self.assertEqual(ba2int(a ^ c) ^ ba2int(b ^ c),
+                                 ba2int(a) ^ ba2int(b))
 
     def test_period(self):
         n = 100
