@@ -743,8 +743,9 @@ find_bit(bitarrayobject *self, int vi, Py_ssize_t a, Py_ssize_t b, int right)
     return -1;
 }
 
-/* Return first/rightmost occurrence of sub-bitarray (in self), such that
-   sub is contained within self[start:stop], or -1 when sub is not found. */
+/* Return first (or rightmost when right=1) occurrence of sub-bitarray
+   (in self), such that sub is contained within self[start:stop],
+   or -1 when sub is not found. */
 static Py_ssize_t
 find_sub(bitarrayobject *self, bitarrayobject *sub,
          Py_ssize_t start, Py_ssize_t stop, int right)
