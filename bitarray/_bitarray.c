@@ -828,19 +828,27 @@ new_findstate(bitarrayobject *self, bitarrayobject *sub)
     return state;
 }
 
-/* Ensure that state contains tables for the current sub and self. */
+/* Whether state matches sub and self. */
 static int
-update_findstate(findstate **state,
-                 bitarrayobject *self, bitarrayobject *sub)
+findstate_matches(findstate *state, bitarrayobject *self, bitarrayobject *sub)
 {
-    findstate *newstate;
     const int n = (int) Py_MIN(sub->nbits, 8);
     const Py_ssize_t offset = sub->nbits - n;
     const int be = IS_BE(self);
-    const unsigned char pattern = pack_sub(sub, offset, n, be);
 
-    if (*state && (*state)->sbits == n && (*state)->offset == offset &&
-        (*state)->be == be && (*state)->pattern == pattern)
+    return (state && state->sbits == n &&
+            state->offset == offset &&
+            state->be == be &&
+            state->pattern == pack_sub(sub, offset, n, be));
+}
+
+/* Ensure that state contains tables for the current sub and self. */
+static int
+update_findstate(findstate **state, bitarrayobject *self, bitarrayobject *sub)
+{
+    findstate *newstate;
+
+    if (findstate_matches(*state, self, sub))
         return 0;
 
     newstate = new_findstate(self, sub);
@@ -897,6 +905,29 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
     return -1;
 }
 
+static Py_ssize_t
+find_sub_scalar(bitarrayobject *self, bitarrayobject *sub,
+                Py_ssize_t start, Py_ssize_t stop, int step)
+{
+    const Py_ssize_t sbits = sub->nbits;
+    Py_ssize_t i, k;
+
+    i = step < 0 ? stop - 1 : start;
+
+    while (start <= i && i < stop) {
+        for (k = 0; k < sbits; k++)
+            if (getbit(self, i + k) != getbit(sub, k))
+                goto next;
+
+        return i;
+    next:
+        i += step;
+    }
+    return -1;
+}
+
+#define FIND_SCALAR_WORK  4000
+
 /* Return first (or rightmost when right=1) occurrence of sub-bitarray
    (in self), such that sub is contained within self[start:stop],
    or -1 when sub is not found. */
@@ -906,6 +937,7 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
 {
     const Py_ssize_t sbits = sub->nbits;
     const Py_ssize_t step = right ? -1 : 1;
+    Py_ssize_t npos;
 
     if (start > stop)
         return -1;
@@ -920,6 +952,11 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
     stop -= sbits - 1;
     if (stop <= start)
         return -1;
+
+    npos = stop - start;
+    if (!findstate_matches(*state, self, sub) &&
+            npos <= FIND_SCALAR_WORK / sbits)
+        return find_sub_scalar(self, sub, start, stop, step);
 
     if (update_findstate(state, self, sub) < 0)
         return -2;
