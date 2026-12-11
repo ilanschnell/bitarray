@@ -4076,6 +4076,22 @@ class IndexTests(unittest.TestCase, Util):
                 self.assertEqual(a.find(v, i, j, 0), ref_l)
                 self.assertEqual(a.find(v, i, j, 1), ref_r)
 
+    def test_sub_tables(self):
+        # Exercise anchor-table search, including cross-byte matches.
+        for _ in range(20):
+            for m in list(range(2, 10)) + [15, 16, 20, 31, 50, 100]:
+                a = urandom_2(randrange(m, m + 80))
+                b = urandom_2(m)
+                s, t = a.to01(), b.to01()
+                start = randint(-len(a) - 5, len(a) + 5)
+                stop = randint(-len(a) - 5, len(a) + 5)
+                self.assertEqual(a.find(b, start, stop),
+                                 s.find(t, start, stop))
+                self.assertEqual(a.find(b, start, stop, 1),
+                                 s.rfind(t, start, stop))
+                self.assertEqual(a.count(b, start, stop),
+                                 s.count(t, start, stop))
+
     def test_unaligned_buffers(self):
         for n in range(20):
             for endian in ENDIANS:
