@@ -860,6 +860,17 @@ update_findstate(findstate **state, bitarrayobject *self, bitarrayobject *sub)
     return 0;
 }
 
+static int
+complete_match(bitarrayobject *self, Py_ssize_t pos, bitarrayobject *sub)
+{
+    Py_ssize_t k;
+
+    for (k = 0; k < sub->nbits; k++)
+        if (getbit(self, pos + k) != getbit(sub, k))
+            break;
+    return k == sub->nbits;
+}
+
 /* Search candidate start positions in [start:stop], where stop is exclusive.
    For sub-bitarrays longer than the anchor, verify candidates bit-by-bit. */
 static Py_ssize_t
@@ -874,8 +885,7 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
     assert(start < stop && (step == -1 || step == 1));
 
     for (byte = step < 0 ? last : first;
-         first <= byte && byte <= last; byte += step)
-    {
+             first <= byte && byte <= last; byte += step) {
         const unsigned char next =
             byte + 1 < Py_SIZE(self) ? buff[byte + 1] : 0;
         const unsigned char candidates =
@@ -884,7 +894,6 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
             (int) ((start + state->offset) & 7) : 0;
         const int hi = byte == last ?
             (int) ((stop - 1 + state->offset) & 7) + 1 : 8;
-        Py_ssize_t k;
         int i;
 
         for (i = step < 0 ? hi - 1 : lo; lo <= i && i < hi; i += step) {
@@ -895,10 +904,7 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
             if (state->offset == 0)
                 return pos;
 
-            for (k = 0; k < sub->nbits; k++)
-                if (getbit(self, pos + k) != getbit(sub, k))
-                    break;
-            if (k == sub->nbits)
+            if (complete_match(self, pos, sub))
                 return pos;
         }
     }
@@ -909,19 +915,12 @@ static Py_ssize_t
 find_sub_scalar(bitarrayobject *self, bitarrayobject *sub,
                 Py_ssize_t start, Py_ssize_t stop, int step)
 {
-    const Py_ssize_t sbits = sub->nbits;
-    Py_ssize_t i, k;
+    Py_ssize_t pos;
 
-    i = step < 0 ? stop - 1 : start;
-
-    while (start <= i && i < stop) {
-        for (k = 0; k < sbits; k++)
-            if (getbit(self, i + k) != getbit(sub, k))
-                goto next;
-
-        return i;
-    next:
-        i += step;
+    for (pos = step < 0 ? stop - 1 : start;
+              start <= pos && pos < stop; pos += step) {
+        if (complete_match(self, pos, sub))
+            return pos;
     }
     return -1;
 }
@@ -954,8 +953,8 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
         return -1;
 
     npos = stop - start;
-    if (!findstate_matches(*state, self, sub) &&
-            npos <= FIND_SCALAR_WORK / sbits)
+    if (npos <= FIND_SCALAR_WORK / sbits &&
+            !findstate_matches(*state, self, sub))
         return find_sub_scalar(self, sub, start, stop, step);
 
     if (update_findstate(state, self, sub) < 0)
