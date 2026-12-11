@@ -743,13 +743,30 @@ find_bit(bitarrayobject *self, int vi, Py_ssize_t a, Py_ssize_t b, int right)
     return -1;
 }
 
+/* To search for a sub-bitarray, the tables use its last 2 through 8 bits as
+   an anchor.  For sub-bitarrays of at most 8 bits, the anchor is the entire
+   sub-bitarray.  For longer ones, an anchor match identifies a candidate
+   whose complete contents must still be verified.
+
+   For every possible byte c, prefix[c] and suffix[c] are masks of possible
+   anchor start positions.  Bit i in prefix[c] is set when the portion of
+   an anchor beginning at bit i that fits in c matches.  Bit i in suffix[c]
+   is set when the remaining portion of an anchor beginning at bit i in the
+   previous byte matches the beginning of c.  Thus,
+   prefix[current] & suffix[next] gives all matching anchor start
+   positions in current, using next when the anchor crosses the byte boundary.
+
+   find_sub_tables() scans these masks, subtracts offset from each anchor
+   position to obtain the corresponding start of sub, and, when the anchor
+   is shorter than sub, uses complete_match() to verify the candidate.
+*/
 typedef struct {
-    Py_ssize_t sbits;
-    Py_ssize_t offset;
-    int be;
-    unsigned char pattern;
-    unsigned char prefix[256];
-    unsigned char suffix[256];
+    Py_ssize_t abits;           /* number of bits in anchor */
+    Py_ssize_t offset;          /* anchor offset within sub */
+    int be;                     /* whether self is big-endian */
+    unsigned char pattern;      /* packed anchor */
+    unsigned char prefix[256];  /* anchor-prefix match masks */
+    unsigned char suffix[256];  /* anchor-suffix match masks */
 } findstate;
 
 /* Return n bits of sub, starting at offset, packed into a byte using the
@@ -786,7 +803,7 @@ new_findstate(bitarrayobject *self, bitarrayobject *sub)
         return NULL;
     }
 
-    state->sbits = n;
+    state->abits = n;
     state->offset = sub->nbits - n;  /* use last n bits as the anchor */
     state->be = IS_BE(self);
     state->pattern = pack_sub(sub, state->offset, n, state->be);
@@ -836,7 +853,7 @@ findstate_matches(findstate *state, bitarrayobject *self, bitarrayobject *sub)
     const Py_ssize_t offset = sub->nbits - n;
     const int be = IS_BE(self);
 
-    return (state && state->sbits == n &&
+    return (state && state->abits == n &&
             state->offset == offset &&
             state->be == be &&
             state->pattern == pack_sub(sub, offset, n, be));
@@ -860,6 +877,7 @@ update_findstate(findstate **state, bitarrayobject *self, bitarrayobject *sub)
     return 0;
 }
 
+/* Return whether sub matches self starting at position pos. */
 static int
 complete_match(bitarrayobject *self, Py_ssize_t pos, bitarrayobject *sub)
 {
