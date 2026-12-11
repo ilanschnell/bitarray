@@ -14,7 +14,7 @@ from bitarray.test_bitarray import (Util, urandom_2, ENDIANS, PTRSIZE,
 
 from bitarray._util import (
     _setup_table, _zlw, _aligned_words, _adjust_slice, # in bitarray.h
-    _cfw, _d2i, _read_n, _write_n, _sc_rts, _SEGSIZE,  # in _util.h
+    _cfw, _d2i, _read_n, _write_n, _sc_rts, _SEGSIZE,  # in _util.c
 )
 SEGBITS = 8 * _SEGSIZE
 
