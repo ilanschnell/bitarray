@@ -790,7 +790,7 @@ pack_sub(bitarrayobject *sub, Py_ssize_t offset, int n, int be)
    position i, matches.  Bit i in suffix[c] indicates that the remaining part
    matches at the beginning of the following byte c. */
 static findstate *
-new_findstate(bitarrayobject *self, bitarrayobject *sub)
+findstate_new(bitarrayobject *self, bitarrayobject *sub)
 {
     const int n = (int) Py_MIN(sub->nbits, 8);
     findstate *state;
@@ -849,26 +849,31 @@ new_findstate(bitarrayobject *self, bitarrayobject *sub)
 static int
 findstate_matches(findstate *state, bitarrayobject *self, bitarrayobject *sub)
 {
-    const int n = (int) Py_MIN(sub->nbits, 8);
-    const Py_ssize_t offset = sub->nbits - n;
-    const int be = IS_BE(self);
+    if (state == NULL) {
+        return 0;
+    }
+    else {
+        const int abits = (int) Py_MIN(sub->nbits, 8);
+        const Py_ssize_t offset = sub->nbits - abits;
+        const int be = IS_BE(self);
 
-    return (state && state->abits == n &&
-            state->offset == offset &&
-            state->be == be &&
-            state->pattern == pack_sub(sub, offset, n, be));
+        return (state->abits == abits &&
+                state->offset == offset &&
+                state->be == be &&
+                state->pattern == pack_sub(sub, offset, abits, be));
+    }
 }
 
 /* Ensure that state contains tables for the current sub and self. */
 static int
-update_findstate(findstate **state, bitarrayobject *self, bitarrayobject *sub)
+findstate_update(findstate **state, bitarrayobject *self, bitarrayobject *sub)
 {
     findstate *newstate;
 
     if (findstate_matches(*state, self, sub))
         return 0;
 
-    newstate = new_findstate(self, sub);
+    newstate = findstate_new(self, sub);
     if (newstate == NULL)
         return -1;
 
@@ -979,7 +984,7 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
             !findstate_matches(*state, self, sub))
         return find_sub_scalar(self, sub, start, stop, step);
 
-    if (update_findstate(state, self, sub) < 0)
+    if (findstate_update(state, self, sub) < 0)
         return -2;
     return find_sub_tables(self, sub, *state, start, stop, step);
 }
@@ -1634,7 +1639,6 @@ bitarray_find(bitarrayobject *self, PyObject *args, PyObject *kwds)
 {
     static char *kwlist[] = {"", "", "", "right", NULL};
     Py_ssize_t start = 0, stop = PY_SSIZE_T_MAX, pos = -1;
-    findstate *state = NULL;
     int right = 0;
     PyObject *sub;
 
@@ -1656,6 +1660,8 @@ bitarray_find(bitarrayobject *self, PyObject *args, PyObject *kwds)
     }
 
     if (bitarray_Check(sub)) {   /* find sub-bitarray */
+        findstate *state = NULL;
+
         Py_BEGIN_CRITICAL_SECTION2(self, sub);
         if (start <= self->nbits) {
             PySlice_AdjustIndices(self->nbits, &start, &stop, 1);
@@ -2887,7 +2893,6 @@ bitarray_ass_item(bitarrayobject *self, Py_ssize_t i, PyObject *value)
 static int
 bitarray_contains(bitarrayobject *self, PyObject *value)
 {
-    findstate *state = NULL;
     Py_ssize_t pos;
 
     if (PyIndex_Check(value)) {
@@ -2901,6 +2906,8 @@ bitarray_contains(bitarrayobject *self, PyObject *value)
         Py_END_CRITICAL_SECTION();
     }
     else if (bitarray_Check(value)) {
+        findstate *state = NULL;
+
         Py_BEGIN_CRITICAL_SECTION2(self, value);
         pos = find_sub(self, (bitarrayobject *) value,
                        0, self->nbits, 0, &state);
