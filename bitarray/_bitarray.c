@@ -907,7 +907,7 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
     const unsigned char *buff = (unsigned char *) self->ob_item;
     const Py_ssize_t first = (start + state->offset) >> 3;
     const Py_ssize_t last = (stop - 1 + state->offset) >> 3;
-    Py_ssize_t byte, pos;
+    Py_ssize_t byte;
 
     assert(start < stop && (step == -1 || step == 1));
 
@@ -917,22 +917,24 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
             byte + 1 < Py_SIZE(self) ? buff[byte + 1] : 0;
         const unsigned char candidates =
             state->prefix[buff[byte]] & state->suffix[next];
-        const int lo = byte == first ?
-            (int) ((start + state->offset) & 7) : 0;
-        const int hi = byte == last ?
-            (int) ((stop - 1 + state->offset) & 7) + 1 : 8;
-        int i;
+        int lo, hi, i;
+
+        if (candidates == 0)
+            continue;
+
+        lo = byte == first ? (int) ((start + state->offset) & 7) : 0;
+        hi = byte == last ? (int) ((stop - 1 + state->offset) & 7) + 1 : 8;
 
         for (i = step < 0 ? hi - 1 : lo; lo <= i && i < hi; i += step) {
-            if (!(candidates & (1u << i)))
-                continue;
+            if (candidates & (1u << i)) {
+                Py_ssize_t pos = 8 * byte + i - state->offset;
 
-            pos = 8 * byte + i - state->offset;
-            if (state->offset == 0)
-                return pos;
+                if (state->offset == 0)
+                    return pos;
 
-            if (complete_match(self, pos, sub))
-                return pos;
+                if (complete_match(self, pos, sub))
+                    return pos;
+            }
         }
     }
     return -1;
