@@ -769,19 +769,19 @@ typedef struct {
     unsigned char suffix[256];  /* anchor-suffix match masks */
 } findstate;
 
-/* Return n bits of sub, starting at offset, packed into a byte using the
-   given bit-endianness. */
+/* Return abits bits of sub, starting at offset, packed into a byte using
+   the given bit-endianness. */
 static unsigned char
-pack_sub(bitarrayobject *sub, Py_ssize_t offset, int n, int be)
+pack_sub(bitarrayobject *sub, Py_ssize_t offset, int abits, int be)
 {
     unsigned char pattern = 0;
     int k;
 
-    assert(2 <= n && n <= 8);
-    assert(0 <= offset && offset + n <= sub->nbits);
+    assert(2 <= abits && abits <= 8);
+    assert(0 <= offset && offset + abits <= sub->nbits);
 
-    for (k = 0; k < n; k++)
-        pattern |= getbit(sub, offset + k) << (be ? n - 1 - k : k);
+    for (k = 0; k < abits; k++)
+        pattern |= getbit(sub, offset + k) << (be ? abits - 1 - k : k);
     return pattern;
 }
 
@@ -792,7 +792,7 @@ pack_sub(bitarrayobject *sub, Py_ssize_t offset, int n, int be)
 static findstate *
 findstate_new(bitarrayobject *self, bitarrayobject *sub)
 {
-    const int n = (int) Py_MIN(sub->nbits, 8);
+    const int abits = (int) Py_MIN(sub->nbits, 8);
     findstate *state;
     int c, i;
 
@@ -803,23 +803,23 @@ findstate_new(bitarrayobject *self, bitarrayobject *sub)
         return NULL;
     }
 
-    state->abits = n;
-    state->offset = sub->nbits - n;  /* use last n bits as the anchor */
+    state->abits = abits;
+    state->offset = sub->nbits - abits;  /* use last abits as the anchor */
     state->be = IS_BE(self);
-    state->pattern = pack_sub(sub, state->offset, n, state->be);
+    state->pattern = pack_sub(sub, state->offset, abits, state->be);
 
     for (c = 0; c < 256; c++) {
         state->prefix[c] = state->suffix[c] = 0;
 
         for (i = 0; i < 8; i++) {
-            const int m = Py_MIN(n, 8 - i);
-            const int r = n - m;
+            const int m = Py_MIN(abits, 8 - i);
+            const int r = abits - m;
             const unsigned int mmask = (1u << m) - 1;
             const unsigned int rmask = (1u << r) - 1;
             int pshift, cshift;
 
             if (state->be) {
-                pshift = n - m;
+                pshift = abits - m;
                 cshift = 8 - i - m;
             }
             else {
