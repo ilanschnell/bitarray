@@ -863,12 +863,16 @@ update_findstate(findstate **state, bitarrayobject *self, bitarrayobject *sub)
 static int
 complete_match(bitarrayobject *self, Py_ssize_t pos, bitarrayobject *sub)
 {
-    Py_ssize_t k;
+    const Py_ssize_t sbits = sub->nbits;
+    Py_ssize_t i;
 
-    for (k = 0; k < sub->nbits; k++)
-        if (getbit(self, pos + k) != getbit(sub, k))
-            break;
-    return k == sub->nbits;
+    assert(0 <= pos && pos <= self->nbits - sbits);
+
+    for (i = 0; i < sbits; i++) {
+        if (getbit(self, pos + i) != getbit(sub, i))
+            return 0;
+    }
+    return 1;
 }
 
 /* Search candidate start positions in [start:stop], where stop is exclusive.
