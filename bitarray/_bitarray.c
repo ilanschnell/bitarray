@@ -953,6 +953,8 @@ find_sub_scalar(bitarrayobject *self, bitarrayobject *sub,
     return -1;
 }
 
+/* Limit initial scalar search to this many bit comparisons in the
+   worst case. */
 #define FIND_SCALAR_WORK  4000
 
 /* Return first (or rightmost when right=1) occurrence of sub-bitarray
@@ -979,12 +981,37 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
     if (stop <= start)
         return -1;
 
-    if (stop - start <= FIND_SCALAR_WORK / sbits &&
-            !findstate_matches(*state, sub, IS_BE(self)))
-        return find_sub_scalar(self, sub, start, stop, step);
+    if (!findstate_matches(*state, sub, IS_BE(self))) {
+        /* Number of positions to search scalarly before using tables. */
+        const Py_ssize_t n = Py_MIN(stop - start, FIND_SCALAR_WORK / sbits);
+        Py_ssize_t a, b, pos;
+
+        if (right) {
+            a = stop - n;
+            b = stop;
+        }
+        else {
+            a = start;
+            b = start + n;
+        }
+
+        pos = find_sub_scalar(self, sub, a, b, step);
+        if (pos >= 0)
+            return pos;
+
+        /* Exclude the portion already searched scalarly. */
+        if (right)
+            stop = a;
+        else
+            start = b;
+
+        if (stop <= start)
+            return -1;
+    }
 
     if (findstate_update(state, sub, IS_BE(self)) < 0)
         return -2;
+
     return find_sub_tables(self, sub, *state, start, stop, step);
 }
 
