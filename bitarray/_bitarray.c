@@ -913,11 +913,11 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
 
     for (byte = step < 0 ? last : first;
              first <= byte && byte <= last; byte += step) {
-        const unsigned char next =
-            byte + 1 < Py_SIZE(self) ? buff[byte + 1] : 0;
-        const unsigned char candidates =
-            state->prefix[buff[byte]] & state->suffix[next];
+        unsigned char next, candidates;
         int lo, hi, i;
+
+        next = byte + 1 < Py_SIZE(self) ? buff[byte + 1] : 0;
+        candidates = state->prefix[buff[byte]] & state->suffix[next];
 
         if (candidates == 0)
             continue;
