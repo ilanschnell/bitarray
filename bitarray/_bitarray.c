@@ -785,6 +785,45 @@ pack_sub(bitarrayobject *sub, Py_ssize_t offset, int abits, int be)
     return pattern;
 }
 
+static void
+findstate_set_byte(findstate *state, int c)
+{
+    int i;
+
+    state->prefix[c] = state->suffix[c] = 0;
+
+    for (i = 0; i < 8; i++) {
+        const int m = Py_MIN(state->abits, 8 - i);
+        const int r = state->abits - m;
+        const unsigned int mmask = (1u << m) - 1;
+        const unsigned int rmask = (1u << r) - 1;
+        int pshift, cshift;
+
+        if (state->be) {
+            pshift = state->abits - m;
+            cshift = 8 - i - m;
+        }
+        else {
+            pshift = 0;
+            cshift = i;
+        }
+        if (((state->pattern >> pshift) & mmask) ==
+            (((unsigned int) c >> cshift) & mmask))
+            state->prefix[c] |= 1u << i;
+
+        if (r == 0) {
+            state->suffix[c] |= 1u << i;
+        }
+        else {
+            pshift = state->be ? 0 : m;
+            cshift = state->be ? 8 - r : 0;
+            if (((state->pattern >> pshift) & rmask) ==
+                (((unsigned int) c >> cshift) & rmask))
+                state->suffix[c] |= 1u << i;
+        }
+    }
+}
+
 /* Setup tables for finding an anchor of length 2 through 8.  Bit i in
    prefix[c] indicates that the part of the anchor in byte c, starting at
    position i, matches.  Bit i in suffix[c] indicates that the remaining part
@@ -794,7 +833,7 @@ findstate_new(bitarrayobject *sub, int be)
 {
     const int abits = (int) Py_MIN(sub->nbits, 8);
     findstate *state;
-    int c, i;
+    int c;
 
     assert(sub->nbits >= 2);
     state = PyMem_Malloc(sizeof(findstate));
@@ -808,40 +847,9 @@ findstate_new(bitarrayobject *sub, int be)
     state->be = be;
     state->pattern = pack_sub(sub, state->offset, abits, state->be);
 
-    for (c = 0; c < 256; c++) {
-        state->prefix[c] = state->suffix[c] = 0;
+    for (c = 0; c < 256; c++)
+        findstate_set_byte(state, c);
 
-        for (i = 0; i < 8; i++) {
-            const int m = Py_MIN(abits, 8 - i);
-            const int r = abits - m;
-            const unsigned int mmask = (1u << m) - 1;
-            const unsigned int rmask = (1u << r) - 1;
-            int pshift, cshift;
-
-            if (state->be) {
-                pshift = abits - m;
-                cshift = 8 - i - m;
-            }
-            else {
-                pshift = 0;
-                cshift = i;
-            }
-            if (((state->pattern >> pshift) & mmask) ==
-                (((unsigned int) c >> cshift) & mmask))
-                state->prefix[c] |= 1u << i;
-
-            if (r == 0) {
-                state->suffix[c] |= 1u << i;
-            }
-            else {
-                pshift = state->be ? 0 : m;
-                cshift = state->be ? 8 - r : 0;
-                if (((state->pattern >> pshift) & rmask) ==
-                    (((unsigned int) c >> cshift) & rmask))
-                    state->suffix[c] |= 1u << i;
-            }
-        }
-    }
     return state;
 }
 
