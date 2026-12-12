@@ -785,6 +785,10 @@ pack_sub(bitarrayobject *sub, Py_ssize_t offset, int abits, int be)
     return pattern;
 }
 
+/* Set the table entries for byte c.  Bit i in prefix[c] records whether
+   the part of an anchor starting at position i matches c; bit i in
+   suffix[c] records whether the remaining part matches c when the anchor
+   started at position i in the preceding byte. */
 static void
 findstate_set_byte(findstate *state, int c)
 {
@@ -793,10 +797,13 @@ findstate_set_byte(findstate *state, int c)
     state->prefix[c] = state->suffix[c] = 0;
 
     for (i = 0; i < 8; i++) {
+        /* Split the anchor at the byte boundary: m bits fit in the current
+           byte and r remain for the next; mmask and rmask select fields of
+           those widths. */
         const int m = Py_MIN(state->abits, 8 - i);
         const int r = state->abits - m;
-        const unsigned int mmask = (1u << m) - 1;
-        const unsigned int rmask = (1u << r) - 1;
+        const unsigned int mmask = (1U << m) - 1;
+        const unsigned int rmask = (1U << r) - 1;
         int pshift, cshift;
 
         if (state->be) {
@@ -809,17 +816,17 @@ findstate_set_byte(findstate *state, int c)
         }
         if (((state->pattern >> pshift) & mmask) ==
             (((unsigned int) c >> cshift) & mmask))
-            state->prefix[c] |= 1u << i;
+            state->prefix[c] |= 1U << i;
 
         if (r == 0) {
-            state->suffix[c] |= 1u << i;
+            state->suffix[c] |= 1U << i;
         }
         else {
             pshift = state->be ? 0 : m;
             cshift = state->be ? 8 - r : 0;
             if (((state->pattern >> pshift) & rmask) ==
                 (((unsigned int) c >> cshift) & rmask))
-                state->suffix[c] |= 1u << i;
+                state->suffix[c] |= 1U << i;
         }
     }
 }
@@ -933,7 +940,7 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
         hi = byte == last ? (int) ((stop - 1 + state->offset) & 7) + 1 : 8;
 
         for (i = step < 0 ? hi - 1 : lo; lo <= i && i < hi; i += step) {
-            if (candidates & (1u << i)) {
+            if (candidates & (1U << i)) {
                 Py_ssize_t pos = 8 * byte + i - state->offset;
 
                 if (state->offset == 0)
