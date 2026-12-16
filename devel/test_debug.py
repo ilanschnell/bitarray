@@ -25,12 +25,28 @@ class FindStateTests(unittest.TestCase):
 
     # for details see: devel/test_find.py
 
-    def test_example(self):
-        a = bitarray("000 1111 1100 0111")
-        abits, pattern, prefix, suffix = _findstate(a, "big")
-        self.assertEqual(abits, 8)
-        self.assertEqual(pattern, b'\xc7')
-        self.check_tables(prefix, suffix, abits)
+    def test_examples(self):
+        for sub, endian, expected_abits, expected_pattern in [
+                ("01", "big", 2, b'\x01'),
+                ("01", "little", 2, b'\x02'),
+                ("101", "big", 3, b'\x05'),
+                ("101", "little", 3, b'\x05'),
+                ("0001", "little", 4, b'\x08'),
+                ("1111 0000", "little", 8, b'\x0f'),
+                ("1 1111 0000", "little", 8, b'\x0f'),
+                ("000 1111 1100 0111", "big", 8, b'\xc7'),
+        ]:
+            for a_endian in ENDIANS:
+                a = bitarray(sub, a_endian)  # a.endian is irrelevant
+                abits, pattern, prefix, suffix = _findstate(a, endian)
+                self.assertEqual(abits, expected_abits)
+                self.assertEqual(pattern, expected_pattern)
+                self.check_tables(prefix, suffix, abits)
+
+    def test_errors(self):
+        a = bitarray("10")
+        self.assertRaises(TypeError, _findstate, a, None)
+        self.assertRaises(ValueError, _findstate, a, "Big")
 
     def check_tables(self, prefix, suffix, abits):
         for blob in prefix, suffix:
@@ -54,7 +70,8 @@ class FindStateTests(unittest.TestCase):
             self.assertEqual(pattern[0], ba2int(a[-abits:]))
             self.check_tables(prefix, suffix, abits)
             b = bytes(a)
-            j, i = divmod(len(a) - abits, 8)
+            astart = len(a) - abits
+            j, i = divmod(astart, 8)
             byte = b[j]
             next_byte = b[j + 1] if j + 1 < len(b) else 0
             self.assertTrue(prefix[byte] & suffix[next_byte] & (1 << i))

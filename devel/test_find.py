@@ -78,7 +78,8 @@ class FindStateTests(unittest.TestCase):
                 # end of a.  Here j is its byte index and i its position within
                 # that byte; both table masks must contain position i.
                 b = bytes(a)
-                j, i = divmod(len(a) - abits, 8)
+                astart = len(a) - abits
+                j, i = divmod(astart, 8)
                 byte = b[j]
                 next_byte = b[j + 1] if j + 1 < len(b) else 0
                 self.assertTrue(prefix[byte] & suffix[next_byte] & (1 << i))
@@ -186,7 +187,6 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
     # is the position of the anchor within sub.  The table bit order matches a
     # rather than sub, because the tables are used to inspect bytes of a.
     abits, pattern, prefix, suffix = _findstate(sub, a.endian)
-    assert abits == min(sbits, 8)
     astart = sbits - abits
 
     if verbose:
