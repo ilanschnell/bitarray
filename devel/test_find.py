@@ -68,10 +68,10 @@ class FindStateTests(unittest.TestCase):
         for n in range(2, 50):
             for _ in range(100):
                 a = urandom(n, choice(['little', 'big']))
-                abits, offset, big_endian, pattern, prefix, suffix = \
+                offset, abits, big_endian, pattern, prefix, suffix = \
                     _findstate(a, a.endian == 'big')
-                self.assertEqual(abits, min(n, 8))
                 self.assertEqual(offset, len(a) - abits)
+                self.assertEqual(abits, min(n, 8))
                 self.assertEqual(big_endian, a.endian == 'big')
                 self.assertEqual(pattern[0], ba2int(a[-abits:]))
                 self.check_tables(prefix, suffix, abits)
@@ -186,10 +186,10 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
     # The tables use the last min(sbits, 8) bits of sub as an anchor.  offset
     # is the position of the anchor within sub.  The table bit order matches a
     # rather than sub, because the tables are used to inspect bytes of a.
-    abits, offset, big_endian, pattern, prefix, suffix = \
+    offset, abits, big_endian, pattern, prefix, suffix = \
         _findstate(sub, int(a.endian == 'big'))
     assert abits == min(sbits, 8)
-    assert offset == sbits - abits
+    assert offset + abits == sbits
     assert big_endian == int(a.endian == 'big')
 
     if verbose:

@@ -5792,8 +5792,8 @@ mod_findstate(PyObject *module, PyObject *args)
     if (ret < 0)
         return NULL;
 
-    res = Py_BuildValue("inicy#y#",
-                        state->abits, state->offset,
+    res = Py_BuildValue("niicy#y#",
+                        state->offset, state->abits,
                         state->big_endian, state->pattern,
                         state->prefix, (Py_ssize_t) 256,
                         state->suffix, (Py_ssize_t) 256);
