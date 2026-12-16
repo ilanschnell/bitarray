@@ -1033,8 +1033,20 @@ count_sub(bitarrayobject *self, bitarrayobject *sub,
     assert(0 <= start && start <= self->nbits);
     assert(0 <= stop && stop <= self->nbits);
 
+    if (start > stop)
+        return 0;
+
     if (sbits == 0)
-        return (start <= stop) ? stop - start + 1 : 0;
+        return stop - start + 1;
+
+    if (sbits >= 2) {
+        /* Counting processes the entire range, so set up tables when the
+           estimated scalar work exceeds FIND_SCALAR_WORK. */
+        const Py_ssize_t n = stop - start;
+        if (sbits <= n && n - sbits + 1 > FIND_SCALAR_WORK / sbits &&
+            findstate_update(&state, sub, self->endian) < 0)
+            return -1;
+    }
 
     while ((pos = find_sub(self, sub, start, stop, 0, &state)) >= 0) {
         start = pos + sbits;
