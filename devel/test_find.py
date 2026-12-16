@@ -68,9 +68,8 @@ class FindStateTests(unittest.TestCase):
         for n in range(2, 50):
             for _ in range(100):
                 a = urandom(n, choice(['little', 'big']))
-                offset, abits, big_endian, pattern, prefix, suffix = \
+                abits, big_endian, pattern, prefix, suffix = \
                     _findstate(a, a.endian == 'big')
-                self.assertEqual(offset, len(a) - abits)
                 self.assertEqual(abits, min(n, 8))
                 self.assertEqual(big_endian, a.endian == 'big')
                 self.assertEqual(pattern[0], ba2int(a[-abits:]))
@@ -79,7 +78,7 @@ class FindStateTests(unittest.TestCase):
                 # end of a.  Here j is its byte index and i its position within
                 # that byte; both table masks must contain position i.
                 b = bytes(a)
-                j, i = divmod(offset, 8)
+                j, i = divmod(len(a) - abits, 8)
                 byte = b[j]
                 next_byte = b[j + 1] if j + 1 < len(b) else 0
                 self.assertTrue(prefix[byte] & suffix[next_byte] & (1 << i))
@@ -183,33 +182,33 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
     if stop <= start:
         return -1
 
-    # The tables use the last min(sbits, 8) bits of sub as an anchor.  offset
+    # The tables use the last min(sbits, 8) bits of sub as an anchor.  astart
     # is the position of the anchor within sub.  The table bit order matches a
     # rather than sub, because the tables are used to inspect bytes of a.
-    offset, abits, big_endian, pattern, prefix, suffix = \
+    abits, big_endian, pattern, prefix, suffix = \
         _findstate(sub, int(a.endian == 'big'))
     assert abits == min(sbits, 8)
-    assert offset + abits == sbits
     assert big_endian == int(a.endian == 'big')
+    astart = sbits - abits
 
     if verbose:
         print('a.endian =', a.endian)
         print('start =', start)
         print('stop =', stop, '(candidate positions)')
         print('abits =', abits)
-        print('offset =', offset)
+        print('astart =', astart)
         print('pattern = 0x%02x' % pattern[0])
         print()
         show_line('a', a.to01())
         show_line('sub', sub.to01())
-        show_line('anchor', ' ' * offset + sub[offset:].to01())
+        show_line('anchor', ' ' * astart + sub[astart:].to01())
 
     # Work with the bytes as they are stored by a.  An anchor belonging to a
-    # candidate at pos begins at pos + offset, so first and last are the bytes
+    # candidate at pos begins at pos + astart, so first and last are the bytes
     # in which the first anchor bit may occur.
     buff = bytes(a)
-    first = (start + offset) >> 3
-    last = (stop - 1 + offset) >> 3
+    first = (start + astart) >> 3
+    last = (stop - 1 + astart) >> 3
     byte_range = (range(last, first - 1, -1) if right else
                   range(first, last + 1))
 
@@ -227,8 +226,8 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
 
         # In the first and last bytes, ignore mask bits which translate to
         # candidate positions outside [start, stop).
-        lo = (start + offset) & 7 if j == first else 0
-        hi = ((stop - 1 + offset) & 7) if j == last else 7
+        lo = (start + astart) & 7 if j == first else 0
+        hi = ((stop - 1 + astart) & 7) if j == last else 7
         allowed = range_mask(lo, hi)
         candidates &= allowed
 
@@ -252,14 +251,14 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
                 continue
 
             anchor_pos = 8 * j + i
-            pos = anchor_pos - offset
+            pos = anchor_pos - astart
 
             if verbose:
                 show_candidate(a, sub, pos, anchor_pos, abits, i)
 
-            # If offset is zero, the anchor is the complete sub-bitarray.
+            # If astart is zero, the anchor is the complete sub-bitarray.
             # Otherwise the table has checked only its final eight bits.
-            if offset == 0 or complete_match(a, pos, sub):
+            if astart == 0 or complete_match(a, pos, sub):
                 if verbose:
                     print('  -> match at position %d' % pos)
                 return pos
