@@ -27,9 +27,8 @@ class FindStateTests(unittest.TestCase):
 
     def test_example(self):
         a = bitarray("000 1111 1100 0111")
-        abits, big_end, pattern, prefix, suffix = _findstate(a, 1)
+        abits, pattern, prefix, suffix = _findstate(a, "big")
         self.assertEqual(abits, 8)
-        self.assertEqual(big_end, 1)
         self.assertEqual(pattern, b'\xc7')
         self.check_tables(prefix, suffix, abits)
 
@@ -50,10 +49,8 @@ class FindStateTests(unittest.TestCase):
     def test_random(self):
         for n in range(2, 50):
             a = urandom_2(n)
-            abits, big_endian, pattern, prefix, suffix = \
-                _findstate(a, a.endian == 'big')
+            abits, pattern, prefix, suffix = _findstate(a, a.endian)
             self.assertEqual(abits, min(n, 8))
-            self.assertEqual(big_endian, a.endian == 'big')
             self.assertEqual(pattern[0], ba2int(a[-abits:]))
             self.check_tables(prefix, suffix, abits)
             b = bytes(a)

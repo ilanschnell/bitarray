@@ -68,10 +68,8 @@ class FindStateTests(unittest.TestCase):
         for n in range(2, 50):
             for _ in range(100):
                 a = urandom(n, choice(['little', 'big']))
-                abits, big_endian, pattern, prefix, suffix = \
-                    _findstate(a, a.endian == 'big')
+                abits, pattern, prefix, suffix = _findstate(a, a.endian)
                 self.assertEqual(abits, min(n, 8))
-                self.assertEqual(big_endian, a.endian == 'big')
                 self.assertEqual(pattern[0], ba2int(a[-abits:]))
                 # pattern is stored in the least-significant abits bits
                 self.assertLess(pattern[0], 1 << abits)
@@ -133,10 +131,10 @@ def mask_string(mask):
     return ''.join('1' if mask & (1 << i) else '0' for i in range(8))
 
 
-def byte_string(value, big_endian):
+def byte_string(value, endian):
     "Show a stored byte in bit-position order (0 through 7)."
     s = format(value, '08b')
-    return s if big_endian else s[::-1]
+    return s if endian == "big" else s[::-1]
 
 
 def range_mask(lo, hi):
@@ -187,10 +185,8 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
     # The tables use the last min(sbits, 8) bits of sub as an anchor.  astart
     # is the position of the anchor within sub.  The table bit order matches a
     # rather than sub, because the tables are used to inspect bytes of a.
-    abits, big_endian, pattern, prefix, suffix = \
-        _findstate(sub, int(a.endian == 'big'))
+    abits, pattern, prefix, suffix = _findstate(sub, a.endian)
     assert abits == min(sbits, 8)
-    assert big_endian == int(a.endian == 'big')
     astart = sbits - abits
 
     if verbose:
@@ -238,8 +234,8 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
                   (j, 8 * j, 8 * j + 7))
             print('current = 0x%02x, next = 0x%02x' %
                   (current, following))
-            print('current     ' + byte_string(current, big_endian))
-            print('next        ' + byte_string(following, big_endian))
+            print('current     ' + byte_string(current, a.endian))
+            print('next        ' + byte_string(following, a.endian))
             print('prefix      ' + mask_string(pmask))
             print('suffix      ' + mask_string(smask))
             print('allowed     ' + mask_string(allowed))

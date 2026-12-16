@@ -762,7 +762,6 @@ find_bit(bitarrayobject *self, int vi, Py_ssize_t a, Py_ssize_t b, int right)
 */
 typedef struct {
     int abits;                  /* number of bits in anchor */
-    int big_endian;             /* whether self is big-endian */
     unsigned char pattern;      /* packed anchor */
     unsigned char prefix[256];  /* anchor-prefix match masks */
     unsigned char suffix[256];  /* anchor-suffix match masks */
@@ -771,7 +770,7 @@ typedef struct {
 /* Return last abits bits of sub, packed into a byte using the specified
    bit-endianness. */
 static unsigned char
-pack_sub(bitarrayobject *sub, int abits, int big_endian)
+pack_sub(bitarrayobject *sub, int abits, int endian)
 {
     const Py_ssize_t astart = sub->nbits - abits;  /* anchor start position */
     unsigned char pattern = 0;
@@ -781,7 +780,7 @@ pack_sub(bitarrayobject *sub, int abits, int big_endian)
 
     for (k = 0; k < abits; k++) {
         if (getbit(sub, astart + k))
-            pattern |= 1U << (big_endian ? abits - 1 - k : k);
+            pattern |= 1U << (endian == ENDIAN_BIG ? abits - 1 - k : k);
     }
     return pattern;
 }
@@ -791,10 +790,9 @@ pack_sub(bitarrayobject *sub, int abits, int big_endian)
    suffix[c] records whether the remaining part matches c when the anchor
    started at position i in the preceding byte. */
 static void
-findstate_set_byte(findstate *state, unsigned char c)
+findstate_set_byte(findstate *state, unsigned char c, int be)
 {
     const int abits = state->abits;
-    const int be = state->big_endian;
     const unsigned char pattern = state->pattern;
     unsigned char prefix = 0, suffix = 0;
     int i;
@@ -833,7 +831,7 @@ findstate_set_byte(findstate *state, unsigned char c)
    position i, matches.  Bit i in suffix[c] indicates that the remaining part
    matches at the beginning of the following byte c. */
 static findstate *
-findstate_new(bitarrayobject *sub, int big_endian)
+findstate_new(bitarrayobject *sub, int endian)
 {
     findstate *state;
     int c;
@@ -845,18 +843,18 @@ findstate_new(bitarrayobject *sub, int big_endian)
     }
 
     state->abits = (int) Py_MIN(sub->nbits, 8);
-    state->big_endian = big_endian;
-    state->pattern = pack_sub(sub, state->abits, big_endian);
+    state->pattern = pack_sub(sub, state->abits, endian);
 
     for (c = 0; c < 256; c++)
-        findstate_set_byte(state, c);
+        findstate_set_byte(state, c, endian == ENDIAN_BIG);
 
     return state;
 }
 
-/* Whether state matches sub and self bit-endianness. */
+/* A state is only reused with one self, whose bit-endianness is immutable.
+   Return whether state matches the anchor at the end of sub. */
 static int
-findstate_matches(findstate *state, bitarrayobject *sub, int big_endian)
+findstate_matches(findstate *state, bitarrayobject *sub, int endian)
 {
     if (state == NULL) {
         return 0;
@@ -865,24 +863,23 @@ findstate_matches(findstate *state, bitarrayobject *sub, int big_endian)
         const int abits = (int) Py_MIN(sub->nbits, 8);
 
         return (state->abits == abits &&
-                state->big_endian == big_endian &&
-                state->pattern == pack_sub(sub, abits, big_endian));
+                state->pattern == pack_sub(sub, abits, endian));
     }
 }
 
 /* Ensure that state contains tables for the current sub and
    self bit-endianness. */
 static int
-findstate_update(findstate **state, bitarrayobject *sub, int big_endian)
+findstate_update(findstate **state, bitarrayobject *sub, int endian)
 {
     findstate *newstate;
 
     assert(sub->nbits >= 2);
 
-    if (findstate_matches(*state, sub, big_endian))
+    if (findstate_matches(*state, sub, endian))
         return 0;
 
-    newstate = findstate_new(sub, big_endian);
+    newstate = findstate_new(sub, endian);
     if (newstate == NULL)
         return -1;
 
@@ -996,7 +993,7 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
     if (stop <= start)
         return -1;
 
-    if (!findstate_matches(*state, sub, IS_BE(self))) {
+    if (!findstate_matches(*state, sub, self->endian)) {
         /* Number of positions to search scalarly before using tables. */
         const Py_ssize_t n = Py_MIN(stop - start, FIND_SCALAR_WORK / sbits);
         const Py_ssize_t a = right ? stop - n : start;
@@ -1017,7 +1014,7 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
             return -1;
     }
 
-    if (findstate_update(state, sub, IS_BE(self)) < 0)
+    if (findstate_update(state, sub, self->endian) < 0)
         return -2;
 
     return find_sub_tables(self, sub, *state, start, stop, step);
@@ -5775,22 +5772,26 @@ static PyObject *
 mod_findstate(PyObject *module, PyObject *args)
 {
     bitarrayobject *a;
-    int ret, be;
+    int endian, ret;
     findstate *state = NULL;
+    char *endian_str;
     PyObject *res;
 
-    if (!PyArg_ParseTuple(args, "O!i", &Bitarray_Type, (PyObject *) &a, &be))
+    if (!PyArg_ParseTuple(args, "O!s", &Bitarray_Type, (PyObject *) &a,
+                          &endian_str))
+        return NULL;
+    if ((endian = endian_from_string(endian_str)) < 0)
         return NULL;
 
     Py_BEGIN_CRITICAL_SECTION(a);
-    ret = findstate_update(&state, a, be);
+    ret = findstate_update(&state, a, endian);
     Py_END_CRITICAL_SECTION();
 
     if (ret < 0)
         return NULL;
 
-    res = Py_BuildValue("iicy#y#",
-                        state->abits, state->big_endian, state->pattern,
+    res = Py_BuildValue("icy#y#",
+                        state->abits, state->pattern,
                         state->prefix, (Py_ssize_t) 256,
                         state->suffix, (Py_ssize_t) 256);
     PyMem_Free(state);
