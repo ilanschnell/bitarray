@@ -4876,6 +4876,9 @@ typedef struct {
     Py_ssize_t stop;
     int right;
     findstate *findstate;
+#ifdef Py_GIL_DISABLED
+    PyMutex findstate_mutex;  /* protects findstate during table searches */
+#endif
 } searchiterobject;
 
 static PyTypeObject SearchIter_Type;
@@ -4919,6 +4922,9 @@ bitarray_search(bitarrayobject *self, PyObject *args, PyObject *kwds)
     it->vi = vi;
     it->right = right;
     it->findstate = NULL;
+#ifdef Py_GIL_DISABLED
+    it->findstate_mutex = (PyMutex) {0};
+#endif
 
     if (bitarray_Check(sub)) {
         Py_INCREF(sub);
@@ -4954,6 +4960,9 @@ searchiter_next(searchiterobject *it)
 
     assert(start >= 0);
     if (it->sub) {
+#ifdef Py_GIL_DISABLED
+        PyMutex_Lock(&it->findstate_mutex);
+#endif
         Py_BEGIN_CRITICAL_SECTION2(self, it->sub);
         if (start > self->nbits || stop < 0 || stop > self->nbits) {
             pos = -1;
@@ -4964,6 +4973,9 @@ searchiter_next(searchiterobject *it)
                            &it->findstate);
         }
         Py_END_CRITICAL_SECTION2();
+#ifdef Py_GIL_DISABLED
+        PyMutex_Unlock(&it->findstate_mutex);
+#endif
     }
     else {
         Py_BEGIN_CRITICAL_SECTION(self);
