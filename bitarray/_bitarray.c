@@ -4969,8 +4969,7 @@ searchiter_next(searchiterobject *it)
         }
         else {
             width = it->sub->nbits;
-            pos = find_sub(self, it->sub, start, stop, right,
-                           &it->findstate);
+            pos = find_sub(self, it->sub, start, stop, right, &it->findstate);
         }
         Py_END_CRITICAL_SECTION2();
 #ifdef Py_GIL_DISABLED
@@ -5794,12 +5793,10 @@ mod_findstate(PyObject *module, PyObject *args)
         return NULL;
 
     res = Py_BuildValue("inicy#y#",
-                        state->abits,
-                        state->offset,
-                        state->big_endian,
-                        state->pattern,
-                        state->prefix, 256,
-                        state->suffix, 256);
+                        state->abits, state->offset,
+                        state->big_endian, state->pattern,
+                        state->prefix, (Py_ssize_t) 256,
+                        state->suffix, (Py_ssize_t) 256);
     PyMem_Free(state);
     return res;
 }
