@@ -73,6 +73,8 @@ class FindStateTests(unittest.TestCase):
                 self.assertEqual(abits, min(n, 8))
                 self.assertEqual(big_endian, a.endian == 'big')
                 self.assertEqual(pattern[0], ba2int(a[-abits:]))
+                # pattern is stored in the least-significant abits bits
+                self.assertLess(pattern[0], 1 << abits)
                 self.check_tables(prefix, suffix, abits)
                 # Finally, check the tables against the actual anchor at the
                 # end of a.  Here j is its byte index and i its position within
