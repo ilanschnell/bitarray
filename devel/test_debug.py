@@ -5,18 +5,76 @@ from random import getrandbits, randint, randrange, random, sample, choice
 
 from bitarray import bitarray, decodetree
 from bitarray._bitarray import sysinfo
-from bitarray.util import zeros, ones, int2ba, parity, huffman_code
+from bitarray.util import zeros, ones, int2ba, ba2int, parity, huffman_code
 
 from bitarray.test_bitarray import (Util, urandom_2, ENDIANS, PTRSIZE,
                                     show_info, alphabet_code)
 
 # --------------------- internal C-level debug tests ------------------------
 
+from bitarray._bitarray import _findstate               # _bitarray.c
 from bitarray._util import (
-    _setup_table, _zlw, _aligned_words, _adjust_slice, # in bitarray.h
-    _cfw, _d2i, _read_n, _write_n, _sc_rts, _SEGSIZE,  # in _util.c
+    _setup_table, _zlw, _aligned_words, _adjust_slice,  # bitarray.h
+    _cfw, _d2i, _read_n, _write_n, _sc_rts, _SEGSIZE,   # _util.c
 )
 SEGBITS = 8 * _SEGSIZE
+
+# --------------------------- _bitarray.c -----------------------------------
+
+class FindStateTests(unittest.TestCase):
+
+    # for details see: devel/test_find.py
+
+    def test_examples(self):
+        for sub, endian, expected_abits, expected_pattern in [
+                ("01", "big", 2, b'\x01'),
+                ("01", "little", 2, b'\x02'),
+                ("101", "big", 3, b'\x05'),
+                ("101", "little", 3, b'\x05'),
+                ("0001", "little", 4, b'\x08'),
+                ("1111 0000", "little", 8, b'\x0f'),
+                ("1 1111 0000", "little", 8, b'\x0f'),
+                ("000 1111 1100 0111", "big", 8, b'\xc7'),
+        ]:
+            for a_endian in ENDIANS:
+                a = bitarray(sub, a_endian)  # a.endian is irrelevant
+                abits, pattern, prefix, suffix = _findstate(a, endian)
+                self.assertEqual(abits, expected_abits)
+                self.assertEqual(pattern, expected_pattern)
+                self.check_tables(prefix, suffix, abits)
+
+    def test_errors(self):
+        a = bitarray("10")
+        self.assertRaises(TypeError, _findstate, a, None)
+        self.assertRaises(ValueError, _findstate, a, "Big")
+
+    def check_tables(self, prefix, suffix, abits):
+        for blob in prefix, suffix:
+            self.assertIs(type(blob), bytes)
+            self.assertEqual(len(blob), 256)
+            self.assertNotEqual(blob, 256 * b'\xff')
+
+        for i in range(8):
+            count_p = sum((value >> i) & 1 for value in prefix)
+            count_s = sum((value >> i) & 1 for value in suffix)
+            m = min(abits, 8 - i)
+            r = abits - m
+            self.assertEqual(count_p, 256 >> m)
+            self.assertEqual(count_s, 256 >> r)
+
+    def test_random(self):
+        for n in range(2, 50):
+            a = urandom_2(n)
+            abits, pattern, prefix, suffix = _findstate(a, a.endian)
+            self.assertEqual(abits, min(n, 8))
+            self.assertEqual(pattern[0], ba2int(a[-abits:]))
+            self.check_tables(prefix, suffix, abits)
+            b = bytes(a)
+            astart = len(a) - abits
+            j, i = divmod(astart, 8)
+            byte = b[j]
+            next_byte = b[j + 1] if j + 1 < len(b) else 0
+            self.assertTrue(prefix[byte] & suffix[next_byte] & (1 << i))
 
 # ---------------------------- bitarray.h -----------------------------------
 

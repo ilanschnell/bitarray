@@ -653,6 +653,25 @@ class FreeThreadedStressTests(unittest.TestCase):
             self.assertLess(position, nbits)
             self.assertEqual(a[position], 1)
 
+        # Force concurrent setup and use of the tables cached by a shared
+        # search iterator.  The match lies beyond the initial scalar search.
+        table_a = bitarray(8192)
+        table_a.setall(0)
+        table_sub = bitarray("11")
+        table_pos = 4096
+        table_a[table_pos:table_pos + len(table_sub)] = table_sub
+        search = table_a.search(table_sub)
+        search_results = [[] for _ in range(4)]
+        self.run_workers(
+            *(lambda result=result: consume(search, result)
+              for result in search_results)
+        )
+        positions = [
+            position for result in search_results for position in result
+        ]
+        self.assertTrue(positions)
+        self.assertEqual(set(positions), {table_pos})
+
         decode = a.decode(code)
         decode_results = [[] for _ in range(4)]
         self.run_workers(

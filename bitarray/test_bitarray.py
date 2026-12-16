@@ -4076,6 +4076,58 @@ class IndexTests(unittest.TestCase, Util):
                 self.assertEqual(a.find(v, i, j, 0), ref_l)
                 self.assertEqual(a.find(v, i, j, 1), ref_r)
 
+    def test_sub_scalar(self):
+        # Exercise scalar sub-bitarray search on short ranges.
+        for _ in range(20):
+            for m in list(range(2, 10)) + [15, 16, 20, 31, 50, 100]:
+                a = urandom_2(randrange(m, m + 40))
+                b = urandom_2(m)
+                s, t = a.to01(), b.to01()
+                start = randint(-len(a) - 5, len(a) + 5)
+                stop = randint(-len(a) - 5, len(a) + 5)
+                self.assertEqual(a.find(b, start, stop),
+                                 s.find(t, start, stop))
+                self.assertEqual(a.find(b, start, stop, 1),
+                                 s.rfind(t, start, stop))
+                self.assertEqual(a.count(b, start, stop),
+                                 s.count(t, start, stop))
+
+    def test_sub_tables(self):
+        # Place the only match beyond the scalar prefixes searched in either
+        # direction, thereby forcing both find operations to use the tables.
+        pattern_lengths = list(range(2, 10)) + [15, 16, 20, 31, 50, 100]
+        padding = 2001  # greater than FIND_SCALAR_WORK // 2
+
+        for endian in ENDIANS:
+            for m in pattern_lengths:
+                t = ''.join('1' if i % 3 == 0 else '0' for i in range(m))
+                b = bitarray(t, self.opposite_endian(endian))
+
+                for shift in range(8):
+                    pos = padding + shift
+                    a = zeros(2 * (padding + m) + shift + 8, endian)
+                    a[pos:pos + m] = b
+
+                    self.assertEqual(a.find(b), pos)
+                    self.assertEqual(a.find(b, right=True), pos)
+                    self.assertEqual(a.count(b), 1)
+
+    def test_large_sub(self):
+        N = 5_000
+        a = bitarray(N, choice(ENDIANS))
+        a.extend(urandom_2(N, a.endian))
+
+        for _ in range(10):
+            for n in [randint(2, 100), randint(100, N - 100), N - 100]:
+                i = randint(N, len(a) - n)
+                b = bitarray(a[i : i + n], choice(ENDIANS))
+                if not b[0]:
+                    continue
+                self.assertEqual(len(b), n)
+                # First bit is one, so b cannot match within the zero prefix
+                pos = a.find(b)
+                self.assertTrue(N <= pos <= i)
+
     def test_unaligned_buffers(self):
         for n in range(20):
             for endian in ENDIANS:
