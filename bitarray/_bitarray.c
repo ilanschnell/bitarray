@@ -1028,7 +1028,7 @@ findstate_prepare(findstate **state, bitarrayobject *sub,
 {
     const Py_ssize_t sbits = sub->nbits;
 
-    if (n < 2 || sbits < 2 || sbits > n)
+    if (sbits < 2 || sbits > n)
         return 0;
 
     if (n - sbits + 1 <= FIND_SCALAR_WORK / sbits)
@@ -1053,12 +1053,11 @@ count_sub(bitarrayobject *self, bitarrayobject *sub,
     if (start > stop)
         return 0;
 
-    if (sbits == 0) {
+    if (sbits == 0)
         return stop - start + 1;
-    }
-    else if (sbits == 1) {
+
+    if (sbits == 1)
         return count_range(self, start, stop, 1, getbit(sub, 0));
-    }
 
     if (findstate_prepare(&state, sub, self->endian, stop - start) < 0)
         return -1;
