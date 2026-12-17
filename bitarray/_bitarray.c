@@ -773,6 +773,7 @@ static unsigned char
 pack_sub(bitarrayobject *sub, int abits, int endian)
 {
     const Py_ssize_t astart = sub->nbits - abits;  /* anchor start position */
+    const int be = endian == ENDIAN_BIG;
     unsigned char pattern = 0;
     int k;
 
@@ -780,7 +781,7 @@ pack_sub(bitarrayobject *sub, int abits, int endian)
 
     for (k = 0; k < abits; k++) {
         if (getbit(sub, astart + k))
-            pattern |= 1U << (endian == ENDIAN_BIG ? abits - 1 - k : k);
+            pattern |= 1U << (be ? abits - 1 - k : k);
     }
     return pattern;
 }
@@ -833,6 +834,7 @@ findstate_set_byte(findstate *state, unsigned char c, int be)
 static findstate *
 findstate_new(bitarrayobject *sub, int endian)
 {
+    const int be = endian == ENDIAN_BIG;
     findstate *state;
     int c;
 
@@ -846,7 +848,7 @@ findstate_new(bitarrayobject *sub, int endian)
     state->pattern = pack_sub(sub, state->abits, endian);
 
     for (c = 0; c < 256; c++)
-        findstate_set_byte(state, c, endian == ENDIAN_BIG);
+        findstate_set_byte(state, c, be);
 
     return state;
 }
@@ -5855,8 +5857,8 @@ mod_findstate(PyObject *module, PyObject *args)
     if (ret < 0)
         return NULL;
 
-    res = Py_BuildValue("icy#y#",
-                        state->abits, state->pattern,
+    res = Py_BuildValue("iiy#y#",
+                        state->abits, (int) state->pattern,
                         state->prefix, (Py_ssize_t) 256,
                         state->suffix, (Py_ssize_t) 256);
     PyMem_Free(state);

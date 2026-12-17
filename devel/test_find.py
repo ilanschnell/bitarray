@@ -70,9 +70,9 @@ class FindStateTests(unittest.TestCase):
                 a = urandom(n, choice(['little', 'big']))
                 abits, pattern, prefix, suffix = _findstate(a, a.endian)
                 self.assertEqual(abits, min(n, 8))
-                self.assertEqual(pattern[0], ba2int(a[-abits:]))
+                self.assertEqual(pattern, ba2int(a[-abits:]))
                 # pattern is stored in the least-significant abits bits
-                self.assertLess(pattern[0], 1 << abits)
+                self.assertLess(pattern, 1 << abits)
                 self.check_tables(prefix, suffix, abits)
                 # Finally, check the tables against the actual anchor at the
                 # end of a.  Here j is its byte index and i its position within
@@ -195,7 +195,7 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
         print('stop =', stop, '(candidate positions)')
         print('abits =', abits)
         print('astart =', astart)
-        print('pattern = 0x%02x' % pattern[0])
+        print('pattern = 0x%02x' % pattern)
         print()
         show_line('a', a.to01())
         show_line('sub', sub.to01())

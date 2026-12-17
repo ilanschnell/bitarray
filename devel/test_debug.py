@@ -27,14 +27,14 @@ class FindStateTests(unittest.TestCase):
 
     def test_examples(self):
         for sub, endian, expected_abits, expected_pattern in [
-                ("01", "big", 2, b'\x01'),
-                ("01", "little", 2, b'\x02'),
-                ("101", "big", 3, b'\x05'),
-                ("101", "little", 3, b'\x05'),
-                ("0001", "little", 4, b'\x08'),
-                ("1111 0000", "little", 8, b'\x0f'),
-                ("1 1111 0000", "little", 8, b'\x0f'),
-                ("000 1111 1100 0111", "big", 8, b'\xc7'),
+                ("01", "big", 2, 0x01),
+                ("01", "little", 2, 0x02),
+                ("101", "big", 3, 0x05),
+                ("101", "little", 3, 0x05),
+                ("0001", "little", 4, 0x08),
+                ("1111 0000", "little", 8, 0x0f),
+                ("1 1111 0000", "little", 8, 0x0f),
+                ("000 1111 1100 0111", "big", 8, 0xc7),
         ]:
             for a_endian in ENDIANS:
                 a = bitarray(sub, a_endian)  # a.endian is irrelevant
@@ -67,7 +67,7 @@ class FindStateTests(unittest.TestCase):
             a = urandom_2(n)
             abits, pattern, prefix, suffix = _findstate(a, a.endian)
             self.assertEqual(abits, min(n, 8))
-            self.assertEqual(pattern[0], ba2int(a[-abits:]))
+            self.assertEqual(pattern, ba2int(a[-abits:]))
             self.check_tables(prefix, suffix, abits)
             b = bytes(a)
             astart = len(a) - abits
