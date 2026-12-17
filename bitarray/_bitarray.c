@@ -1036,10 +1036,13 @@ count_sub(bitarrayobject *self, bitarrayobject *sub,
     if (start > stop)
         return 0;
 
-    if (sbits == 0)
+    if (sbits == 0) {
         return stop - start + 1;
-
-    if (sbits >= 2) {
+    }
+    else if (sbits == 1) {
+        return count_range(self, start, stop, 1, getbit(sub, 0));
+    }
+    else {
         /* Counting processes the entire range, so set up tables when the
            estimated scalar work exceeds FIND_SCALAR_WORK. */
         const Py_ssize_t n = stop - start;
