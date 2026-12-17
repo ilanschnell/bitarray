@@ -89,6 +89,7 @@ jobs:
           sudo qemu-debootstrap \
             --arch=sparc64 \
             --variant=minbase \
+            --include=debian-ports-archive-keyring \
             --keyring=/usr/share/keyrings/debian-ports-archive-keyring.gpg \
             unstable /tmp/debian-sparc64 \
             https://deb.debian.org/debian-ports/
