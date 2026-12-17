@@ -976,7 +976,7 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
          Py_ssize_t start, Py_ssize_t stop, int right, findstate **state)
 {
     const Py_ssize_t sbits = sub->nbits;
-    const Py_ssize_t step = right ? -1 : 1;
+    const int step = right ? -1 : 1;
 
     assert(0 <= start && start <= self->nbits);
     assert(0 <= stop && stop <= self->nbits);
@@ -984,12 +984,11 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
     if (start > stop)
         return -1;
 
-    if (sbits < 2) {
-        if (sbits == 1)
-            return find_bit(self, getbit(sub, 0), start, stop, right);
-        if (sbits == 0)
-            return right ? stop : start;
-    }
+    if (sbits == 0)
+        return right ? stop : start;
+
+    if (sbits == 1)
+        return find_bit(self, getbit(sub, 0), start, stop, right);
 
     stop -= sbits - 1;
     if (stop <= start)
