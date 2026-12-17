@@ -4906,53 +4906,77 @@ static PyTypeObject SearchIter_Type;
 
 /* create a new initialized bitarray search iterator object */
 static PyObject *
+searchiter_new(bitarrayobject *self, bitarrayobject *sub, int vi,
+               Py_ssize_t start, Py_ssize_t stop, int right)
+{
+    findstate *state = NULL;
+    searchiterobject *it;  /* iterator to be returned */
+
+    if (sub) {
+        int ret;
+        Py_BEGIN_CRITICAL_SECTION2(self, sub);
+        PySlice_AdjustIndices(self->nbits, &start, &stop, 1);
+        ret = findstate_prepare(&state, sub, self->endian, stop - start);
+        Py_END_CRITICAL_SECTION2();
+        if (ret < 0)
+            return NULL;
+    }
+    else {
+        Py_BEGIN_CRITICAL_SECTION(self);
+        PySlice_AdjustIndices(self->nbits, &start, &stop, 1);
+        Py_END_CRITICAL_SECTION();
+    }
+
+    it = PyObject_GC_New(searchiterobject, &SearchIter_Type);
+    if (it == NULL) {
+        PyMem_Free(state);
+        return NULL;
+    }
+
+    Py_INCREF(self);
+    it->self = self;
+    it->sub = sub;
+    it->vi = vi;
+    it->start = start;
+    it->stop = stop;
+    it->right = right;
+    it->findstate = state;
+#ifdef Py_GIL_DISABLED
+    it->findstate_mutex = (PyMutex) {0};
+#endif
+
+    if (sub)
+        Py_INCREF(sub);
+    PyObject_GC_Track(it);
+    return (PyObject *) it;
+}
+
+static PyObject *
 bitarray_search(bitarrayobject *self, PyObject *args, PyObject *kwds)
 {
     static char *kwlist[] = {"", "", "", "right", NULL};
     Py_ssize_t start = 0, stop = PY_SSIZE_T_MAX;
     int vi = -1, right = 0;
-    PyObject *sub;
-    searchiterobject *it;  /* iterator to be returned */
+    bitarrayobject *sub = NULL;
+    PyObject *obj;
 
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "O|nni", kwlist,
-                                     &sub, &start, &stop, &right))
+                                     &obj, &start, &stop, &right))
         return NULL;
 
-    if (PyIndex_Check(sub)) {
-        if (!conv_pybit(sub, &vi))
+    if (PyIndex_Check(obj)) {
+        if (!conv_pybit(obj, &vi))
             return NULL;
     }
-    else if (!bitarray_Check(sub)) {
+    else if (bitarray_Check(obj)) {
+        sub = (bitarrayobject *) obj;
+    }
+    else {
         return PyErr_Format(PyExc_TypeError, "sub_bitarray must be bitarray "
-                            "or int, not '%s'", Py_TYPE(sub)->tp_name);
+                            "or int, not '%s'", Py_TYPE(obj)->tp_name);
     }
 
-    it = PyObject_GC_New(searchiterobject, &SearchIter_Type);
-    if (it == NULL)
-        return NULL;
-
-    Py_INCREF(self);
-    Py_BEGIN_CRITICAL_SECTION(self);
-    PySlice_AdjustIndices(self->nbits, &start, &stop, 1);
-    Py_END_CRITICAL_SECTION();
-
-    it->start = start;
-    it->stop = stop;
-    it->self = self;
-    it->sub = NULL;
-    it->vi = vi;
-    it->right = right;
-    it->findstate = NULL;
-#ifdef Py_GIL_DISABLED
-    it->findstate_mutex = (PyMutex) {0};
-#endif
-
-    if (bitarray_Check(sub)) {
-        Py_INCREF(sub);
-        it->sub = (bitarrayobject *) sub;
-    }
-    PyObject_GC_Track(it);
-    return (PyObject *) it;
+    return searchiter_new(self, sub, vi, start, stop, right);
 }
 
 PyDoc_STRVAR(search_doc,
@@ -4990,13 +5014,7 @@ searchiter_next(searchiterobject *it)
         }
         else {
             width = it->sub->nbits;
-            if (it->findstate == NULL &&
-                findstate_prepare(&it->findstate, it->sub, self->endian,
-                                  stop - start) < 0)
-                pos = -2;
-            else
-                pos = find_sub(self, it->sub, start, stop, right,
-                               &it->findstate);
+            pos = find_sub(self, it->sub, start, stop, right, &it->findstate);
         }
         Py_END_CRITICAL_SECTION2();
 #ifdef Py_GIL_DISABLED
