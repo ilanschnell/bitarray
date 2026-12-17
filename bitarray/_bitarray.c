@@ -1020,6 +1020,23 @@ find_sub(bitarrayobject *self, bitarrayobject *sub,
     return find_sub_tables(self, sub, *state, start, stop, step);
 }
 
+/* Set up tables when searching a range of n bits scalarly would exceed
+   FIND_SCALAR_WORK.  Return -1 on allocation failure, 0 otherwise. */
+static int
+findstate_prepare(findstate **state, bitarrayobject *sub,
+                  int endian, Py_ssize_t n)
+{
+    const Py_ssize_t sbits = sub->nbits;
+
+    if (n < 2 || sbits < 2 || sbits > n)
+        return 0;
+
+    if (n - sbits + 1 <= FIND_SCALAR_WORK / sbits)
+        return 0;
+
+    return findstate_update(state, sub, endian);
+}
+
 /* return the number of non-overlapping occurrences of sub-bitarray within
    self[start:stop] */
 static Py_ssize_t
@@ -1042,14 +1059,9 @@ count_sub(bitarrayobject *self, bitarrayobject *sub,
     else if (sbits == 1) {
         return count_range(self, start, stop, 1, getbit(sub, 0));
     }
-    else {
-        /* Counting processes the entire range, so set up tables when the
-           estimated scalar work exceeds FIND_SCALAR_WORK. */
-        const Py_ssize_t n = stop - start;
-        if (sbits <= n && n - sbits + 1 > FIND_SCALAR_WORK / sbits &&
-            findstate_update(&state, sub, self->endian) < 0)
-            return -1;
-    }
+
+    if (findstate_prepare(&state, sub, self->endian, stop - start) < 0)
+        return -1;
 
     while ((pos = find_sub(self, sub, start, stop, 0, &state)) >= 0) {
         start = pos + sbits;
@@ -4978,7 +4990,13 @@ searchiter_next(searchiterobject *it)
         }
         else {
             width = it->sub->nbits;
-            pos = find_sub(self, it->sub, start, stop, right, &it->findstate);
+            if (it->findstate == NULL &&
+                findstate_prepare(&it->findstate, it->sub, self->endian,
+                                  stop - start) < 0)
+                pos = -2;
+            else
+                pos = find_sub(self, it->sub, start, stop, right,
+                               &it->findstate);
         }
         Py_END_CRITICAL_SECTION2();
 #ifdef Py_GIL_DISABLED
