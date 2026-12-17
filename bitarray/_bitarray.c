@@ -4913,10 +4913,12 @@ searchiter_new(bitarrayobject *self, bitarrayobject *sub, int vi,
 
     if (sub) {
         int ret;
+
         Py_BEGIN_CRITICAL_SECTION2(self, sub);
         PySlice_AdjustIndices(self->nbits, &start, &stop, 1);
         ret = findstate_prepare(&state, sub, self->endian, stop - start);
         Py_END_CRITICAL_SECTION2();
+
         if (ret < 0)
             return NULL;
     }
@@ -4988,21 +4990,25 @@ unless `right=True`, which will iterate in descending order (starting with\n\
 rightmost match).");
 
 
-static PyObject *
-searchiter_next(searchiterobject *it)
+/* Find the next match in the iterator's current range.  For a sub-bitarray
+   search, set *width to its current length; leave it unchanged when searching
+   for a single bit.  Return the match position, -1 if exhausted, or -2 on
+   error. */
+static Py_ssize_t
+searchiter_find(searchiterobject *it, Py_ssize_t *width)
 {
-    bitarrayobject *self;
-    Py_ssize_t start, stop, pos, width = 1;
+    bitarrayobject *self = it->self;
+    Py_ssize_t start, stop, pos;
     int right;
 
     Py_BEGIN_CRITICAL_SECTION(it);
-    self = it->self;
     start = it->start;
     stop = it->stop;
     right = it->right;
     Py_END_CRITICAL_SECTION();
 
     assert(start >= 0);
+
     if (it->sub) {
 #ifdef Py_GIL_DISABLED
         PyMutex_Lock(&it->findstate_mutex);
@@ -5012,7 +5018,7 @@ searchiter_next(searchiterobject *it)
             pos = -1;
         }
         else {
-            width = it->sub->nbits;
+            *width = it->sub->nbits;
             pos = find_sub(self, it->sub, start, stop, right, &it->findstate);
         }
         Py_END_CRITICAL_SECTION2();
@@ -5029,12 +5035,21 @@ searchiter_next(searchiterobject *it)
         Py_END_CRITICAL_SECTION();
     }
 
+    return pos;
+}
+
+static PyObject *
+searchiter_next(searchiterobject *it)
+{
+    Py_ssize_t pos, width = 1;
+
+    pos = searchiter_find(it, &width);
     if (pos < 0)  /* exhausted (-1) or error already set (-2) */
         return NULL;
 
     /* update start / stop for next iteration */
     Py_BEGIN_CRITICAL_SECTION(it);
-    if (right)
+    if (it->right)
         it->stop = pos + width - 1;
     else
         it->start = pos + 1;
