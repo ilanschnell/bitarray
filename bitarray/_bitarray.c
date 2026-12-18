@@ -2407,6 +2407,17 @@ When grouped, the string `sep` is inserted between groups\n\
 of `group` characters, default is a space.");
 
 
+static inline void
+unpack_byte(char *str, char c, const char *mask, int n, char zero, char one)
+{
+    int k;
+
+    assert(n <= 8);
+
+    for (k = 0; k < n; k++)
+        str[k] = (c & mask[k]) ? one : zero;
+}
+
 static PyObject *
 unpack_lock_held(bitarrayobject *self, char zero, char one)
 {
@@ -2414,25 +2425,18 @@ unpack_lock_held(bitarrayobject *self, char zero, char one)
     const Py_ssize_t nbits = self->nbits;
     PyObject *bytes;
     Py_ssize_t i;
-    char *str, c;
-    int k;
+    char *str;
 
     bytes = PyBytes_FromStringAndSize(NULL, nbits);
     if (bytes == NULL)
         return NULL;
 
     str = PyBytes_AsString(bytes);
-    for (i = 0; i < nbits / 8; i++, str += 8) {
-        c = self->ob_item[i];
-        for (k = 0; k < 8; k++)
-            str[k] = (c & mask[k]) ? one : zero;
-    }
+    for (i = 0; i < nbits / 8; i++, str += 8)
+        unpack_byte(str, self->ob_item[i], mask, 8, zero, one);
 
-    if (nbits % 8) {
-        c = self->ob_item[i];
-        for (k = 0; k < nbits % 8; k++)
-            str[k] = (c & mask[k]) ? one : zero;
-    }
+    if (nbits % 8)
+        unpack_byte(str, self->ob_item[i], mask, nbits % 8, zero, one);
 
     return bytes;
 }
