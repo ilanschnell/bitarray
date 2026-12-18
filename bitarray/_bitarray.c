@@ -2453,7 +2453,10 @@ using the specified mapping.");
 static int
 pack_lock_held(bitarrayobject *self, Py_buffer view)
 {
-    Py_ssize_t nbits = self->nbits, i;
+    const char *table = bitmask_table[IS_BE(self)];
+    const char *src = view.buf;
+    const Py_ssize_t nbits = self->nbits;
+    Py_ssize_t i = 0;
 
     if (view.len > PY_SSIZE_T_MAX - nbits) {
         PyErr_Format(PyExc_OverflowError, "cannot extend bitarray of length "
@@ -2463,8 +2466,25 @@ pack_lock_held(bitarrayobject *self, Py_buffer view)
     if (resize(self, nbits + view.len) < 0)
         return -1;
 
-    for (i = 0; i < view.len; i++)
-        setbit(self, nbits + i, ((char *) view.buf)[i]);
+    /* Reach first byte boundary in destination. */
+    for (; i < view.len && (nbits + i) % 8; i++)
+        setbit(self, nbits + i, src[i]);
+
+    /* Pack groups of eight input bytes directly into complete bytes. */
+    for (; i <= view.len - 8; i += 8) {
+        char c = 0;
+        int k;
+
+        for (k = 0; k < 8; k++) {
+            if (src[i + k])
+                c |= table[k];
+        }
+        self->ob_item[(nbits + i) / 8] = c;
+    }
+
+    /* Pack the remaining input bytes individually. */
+    for (; i < view.len; i++)
+        setbit(self, nbits + i, src[i]);
 
     return 0;
 }
