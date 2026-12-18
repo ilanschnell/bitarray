@@ -66,7 +66,7 @@ Once you have installed the package, you may want to test it:
     $ python -c 'import bitarray; bitarray.test()'
     bitarray is installed in: /Users/ilan/bitarray/bitarray
     sys.prefix: /Users/ilan/miniforge
-    bitarray version: 3.12.5
+    bitarray version: 3.13.0
     platform.machine(): arm64
     platform.platform(): macOS-14.3-arm64-arm-64bit-Mach-O
     sys.platform: darwin
@@ -84,7 +84,7 @@ Once you have installed the package, you may want to test it:
     ................................................s........................
     ......s.........s................................................
     ----------------------------------------------------------------------
-    Ran 727 tests in 0.169s
+    Ran 746 tests in 0.195s
 
     OK (skipped=3)
 
@@ -278,7 +278,7 @@ and can therefore be used as a dictionary key:
 Reference
 =========
 
-bitarray version: 3.12.5 -- `change log <https://github.com/ilanschnell/bitarray/blob/master/doc/changelog.rst>`__
+bitarray version: 3.13.0 -- `change log <https://github.com/ilanschnell/bitarray/blob/master/doc/changelog.rst>`__
 
 In the following, ``item`` and ``value`` are usually a single bit -
 an integer 0 or 1.
@@ -668,6 +668,14 @@ Functions defined in `bitarray.util` module:
 
 This sub-module was added in version 1.2.
 
+``adjacent_xor(a, /)`` -> bitarray
+   Return a bitarray in which each bit is the XOR of the corresponding bit in
+   ``a`` and the preceding bit, assuming a zero precedes ``a[0]``.
+   Equivalent to ``(a >> 1) ^ a``; its inverse is ``prefix_xor()``.
+
+   New in version 3.13
+
+
 ``any_and(a, b, /)`` -> bool
    Efficient implementation of ``any(a & b)``.
 
@@ -851,6 +859,16 @@ This sub-module was added in version 1.2.
    New in version 2.7
 
 
+``mmap_bitarray(path, mode='r+b', endian=None)`` -> contextmanager
+   Return a context manager for a bitarray backed by a memory-mapped file.
+
+   The mode must be 'rb' or 'r+b'.  The bitarray is read-only when the file is
+   opened using 'rb'.  On leaving the context, the bitarray is released and
+   becomes empty.
+
+   New in version 3.13
+
+
 ``ones(n, /, endian=None)`` -> bitarray
    Create a bitarray of length ``n``, with all values ``1``, and optional
    bit-endianness (``little`` or ``big``).
@@ -871,6 +889,14 @@ This sub-module was added in version 1.2.
    Non-bitarray objects are printed using ``pprint.pprint()``.
 
    New in version 1.8
+
+
+``prefix_xor(a, /)`` -> bitarray
+   Return the cumulative XOR of the bits in bitarray ``a``.  The value at index
+   ``i`` in the result equals the XOR of all bits in ``a`` through index ``i``.
+   Its inverse is ``adjacent_xor()``.
+
+   New in version 3.13
 
 
 ``random_k(n, /, k, endian=None)`` -> bitarray

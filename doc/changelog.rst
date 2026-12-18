@@ -1,6 +1,17 @@
 Change log
 ==========
 
+**3.13.0** (2026-12-18):
+
+* add ``util.mmap_bitarray``, a context manager for a bitarray backed by
+  a memory-mapped file
+* add ``util.prefix_xor()`` for computing cumulative bit parity
+* add ``util.adjacent_xor()``, the inverse of ``util.prefix_xor()``
+* optimize sub-bitarray searches using lookup tables, see `#263 <https://github.com/ilanschnell/bitarray/issues/263>`__
+* optimize ``.pack()``, ``.unpack()``, ungrouped ``.to01()``, and ``repr()``
+* fix a thread-safety issue in ``.buffer_info()``
+
+
 **3.12.5** (2026-12-02):
 
 * remove vendored ``pythoncapi_compat.h`` in favor of minimal ``compat.h``

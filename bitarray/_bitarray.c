@@ -2440,7 +2440,7 @@ bitarray_unpack(bitarrayobject *self, PyObject *args, PyObject *kwds)
 {
     static char *kwlist[] = {"zero", "one", NULL};
     Py_ssize_t nbits;
-    PyObject *res = NULL;
+    PyObject *res;
     char zero = 0x00, one = 0x01;
 
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "|cc:unpack", kwlist,
