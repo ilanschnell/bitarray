@@ -1146,12 +1146,38 @@ base_to_length(int n)
     return -1;
 }
 
+/* Return the integer represented by m bits starting at start.
+   The bits may span two bytes and are interpreted using bit-endianness be. */
+static int
+getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
+{
+    const Py_ssize_t byte = start / 8;
+    const int offset = start % 8;
+    const int mask = (1 << m) - 1;
+    unsigned int x = buff[byte];
+
+    assert(1 <= m && m <= 6 && start >= 0);
+
+    if (be) {                   /* big-endian */
+        x <<= 8;
+        if (offset + m > 8)
+            x |= buff[byte + 1];
+        return (x >> (16 - offset - m)) & mask;
+    }
+    else {                      /* little-endian */
+        if (offset + m > 8)
+            x |= (unsigned int) buff[byte + 1] << 8;
+        return (x >> offset) & mask;
+    }
+}
+
 /* return ASCII string from bitarray and base length m,
    on failure set exception and return NULL */
 static char *
 ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
 {
-    const int le = IS_LE(a);
+    const unsigned char *buff = (unsigned char *) a->ob_item;
+    const int be = IS_BE(a);
     const char *alphabet;
     size_t nsep, j;
     Py_ssize_t strsize, i;
@@ -1175,17 +1201,14 @@ ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
         return NULL;
     }
     for (i = j = 0; i < a->nbits / m; i++) {
-        int k, x = 0;
+        int x;
 
         if (nsep && i && i % group == 0) {
             memcpy(str + j, sep, nsep);
             j += nsep;
         }
-        for (k = 0; k < m; k++) {
-            int q = le ? k : (m - k - 1);
-            x |= getbit(a, i * m + k) << q;
-        }
-        assert(x >> m == 0);
+        x = getbits(buff, be, i * m, m);
+        assert(x < (1 << m));
         str[j++] = alphabet[x];
     }
     assert(j == (size_t) strsize);
@@ -1220,12 +1243,8 @@ ba2base(PyObject *module, PyObject *args, PyObject *kwds)
 
     Py_BEGIN_CRITICAL_SECTION(a);
     nbits = a->nbits;
-    if (nbits % m == 0) {
-        if (m == 4)
-            str = ba2hex_lock_held(a, group, sep);
-        else
-            str = ba2base_lock_held(a, m, group, sep);
-    }
+    if (nbits % m == 0)
+        str = ba2base_lock_held(a, m, group, sep);
     Py_END_CRITICAL_SECTION();
 
     if (nbits % m) {
