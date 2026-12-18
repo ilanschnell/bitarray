@@ -2410,17 +2410,29 @@ of `group` characters, default is a space.");
 static PyObject *
 unpack_lock_held(bitarrayobject *self, char zero, char one)
 {
+    const char *mask = bitmask_table[IS_BE(self)];
+    const Py_ssize_t nbits = self->nbits;
     PyObject *bytes;
-    Py_ssize_t nbits = self->nbits, i;
-    char *str;
+    Py_ssize_t i;
+    char *str, c;
+    int k;
 
     bytes = PyBytes_FromStringAndSize(NULL, nbits);
     if (bytes == NULL)
         return NULL;
 
     str = PyBytes_AsString(bytes);
-    for (i = 0; i < nbits; i++)
-        str[i] = getbit(self, i) ? one : zero;
+    for (i = 0; i < nbits / 8; i++, str += 8) {
+        c = self->ob_item[i];
+        for (k = 0; k < 8; k++)
+            str[k] = (c & mask[k]) ? one : zero;
+    }
+
+    if (nbits % 8) {
+        c = self->ob_item[i];
+        for (k = 0; k < nbits % 8; k++)
+            str[k] = (c & mask[k]) ? one : zero;
+    }
 
     return bytes;
 }

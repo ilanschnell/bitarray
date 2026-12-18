@@ -3333,6 +3333,14 @@ class PackTests(unittest.TestCase, Util):
             b.extend(a.unpack())
             self.assertEqual(b, a)
 
+    def test_unpack_bytes(self):
+        for endian in ENDIANS:
+            a = bitarray(endian=endian)
+            a.frombytes(bytes(range(256)) + b'\x96')
+            del a[-3:]
+            expected = bytes(0xff if bit else 0x80 for bit in a)
+            self.assertEqual(a.unpack(b'\x80', b'\xff'), expected)
+
     def test_unpack_errors(self):
         a = bitarray('01')
         self.assertRaises(TypeError, a.unpack, b'')
