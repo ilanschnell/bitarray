@@ -2434,24 +2434,11 @@ of `group` characters, default is a space.");
 
 
 static PyObject *
-unpack_lock_held(bitarrayobject *self, char zero, char one)
-{
-    const Py_ssize_t nbits = self->nbits;
-    PyObject *bytes;
-
-    bytes = PyBytes_FromStringAndSize(NULL, nbits);
-    if (bytes == NULL)
-        return NULL;
-
-    unpack_bits(self, PyBytes_AS_STRING(bytes), zero, one);
-    return bytes;
-}
-
-static PyObject *
 bitarray_unpack(bitarrayobject *self, PyObject *args, PyObject *kwds)
 {
     static char *kwlist[] = {"zero", "one", NULL};
-    PyObject *res;
+    Py_ssize_t nbits;
+    PyObject *res = NULL;
     char zero = 0x00, one = 0x01;
 
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "|cc:unpack", kwlist,
@@ -2459,7 +2446,10 @@ bitarray_unpack(bitarrayobject *self, PyObject *args, PyObject *kwds)
         return NULL;
 
     Py_BEGIN_CRITICAL_SECTION(self);
-    res = unpack_lock_held(self, zero, one);
+    nbits = self->nbits;
+    res = PyBytes_FromStringAndSize(NULL, nbits);
+    if (res)
+        unpack_bits(self, PyBytes_AS_STRING(res), zero, one);
     Py_END_CRITICAL_SECTION();
 
     return res;
