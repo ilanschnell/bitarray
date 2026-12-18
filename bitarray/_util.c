@@ -1273,19 +1273,46 @@ When grouped, the string `sep` is inserted between groups\n\
 of `group` characters, default is a space.");
 
 
+/* Store the low m bits of x in the zero-initialized bit range starting at
+   start.  The range may span two bytes and uses bit-endianness be. */
+static void
+setbits(unsigned char *buff, int be, Py_ssize_t start, int m, int x)
+{
+    const Py_ssize_t byte = start / 8;
+    const int offset = start % 8;
+    unsigned int word;
+
+    assert(1 <= m && m <= 6 && start >= 0);
+    assert(0 <= x && x < (1 << m));
+
+    if (be) {                   /* big-endian */
+        word = (unsigned int) x << (16 - offset - m);
+        buff[byte] |= (unsigned char) (word >> 8);
+        if (offset + m > 8)
+            buff[byte + 1] |= (unsigned char) word;
+    }
+    else {                      /* little-endian */
+        word = (unsigned int) x << offset;
+        buff[byte] |= (unsigned char) word;
+        if (offset + m > 8)
+            buff[byte + 1] |= (unsigned char) (word >> 8);
+    }
+}
+
 /* translate ASCII digits (with base length m) into bitarray buffer */
 static int
 base2ba_lock_held(bitarrayobject *a, Py_buffer asciistr, int m)
 {
     const char *str = asciistr.buf;
-    const int le = IS_LE(a);
+    unsigned char *buff = (unsigned char *) a->ob_item;
+    const int be = IS_BE(a);
     Py_ssize_t i = 0, j;
 
     assert(a->nbits == asciistr.len * m && 1 <= m && m <= 6);
 
     for (j = 0; j < asciistr.len; j++) {
         unsigned char c = str[j];
-        int k, x = digit_to_int(m, c);
+        int x = digit_to_int(m, c);
 
         if (x < 0) {
             if (ascii_isspace(c))
@@ -1294,11 +1321,9 @@ base2ba_lock_held(bitarrayobject *a, Py_buffer asciistr, int m)
                          "base%d, got '%c' (0x%02x)", 1 << m, c, c);
             return -1;
         }
-        assert(x >> m == 0);
-        for (k = 0; k < m; k++) {
-            int q = le ? k : (m - k - 1);
-            setbit(a, i++, x & (1 << q));
-        }
+        assert(x < (1 << m));
+        setbits(buff, be, i, m, x);
+        i += m;
     }
     assert(i <= a->nbits);
     return resize_lite(a, i);  /* in case we ignored whitespace */
@@ -1327,15 +1352,12 @@ base2ba(PyObject *module, PyObject *args, PyObject *kwds)
         goto error;
     }
 
-    a = new_bitarray(m * asciistr.len, endian, (m == 4) ? 0 : -1);
+    a = new_bitarray(m * asciistr.len, endian, 0);
     if (a == NULL)
         goto error;
 
     Py_BEGIN_CRITICAL_SECTION(asciistr.obj);
-    if (m == 4)
-        ret = hex2ba_lock_held(a, asciistr);
-    else
-        ret = base2ba_lock_held(a, asciistr, m);
+    ret = base2ba_lock_held(a, asciistr, m);
     Py_END_CRITICAL_SECTION();
 
     if (ret < 0)
