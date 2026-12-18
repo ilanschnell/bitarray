@@ -2387,14 +2387,19 @@ to01_lock_held(bitarrayobject *self, Py_ssize_t group, const char *sep)
     if (str == NULL)
         return PyErr_NoMemory();
 
-    for (i = j = 0; i < nbits; i++) {
-        if (nsep && i && i % group == 0) {
-            memcpy(str + j, sep, nsep);
-            j += nsep;
-        }
-        str[j++] = getbit(self, i) + '0';
+    if (nsep == 0) {
+        unpack_bits(self, str, '0', '1');
     }
-    assert(j == (size_t) strsize);
+    else {
+        for (i = j = 0; i < nbits; i++) {
+            if (i && i % group == 0) {
+                memcpy(str + j, sep, nsep);
+                j += nsep;
+            }
+            str[j++] = getbit(self, i) + '0';
+        }
+        assert(j == (size_t) strsize);
+    }
 
     res = PyUnicode_FromStringAndSize(str, strsize);
     PyMem_Free((void *) str);
