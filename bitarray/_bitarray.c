@@ -1086,6 +1086,7 @@ set_item(bitarrayobject *self, Py_ssize_t i, PyObject *value)
     return 0;
 }
 
+/* Expand the first n bits of c into bytes using the given bit masks. */
 static inline void
 unpack_byte(char *str, char c, const char *mask, int n, char zero, char one)
 {
@@ -2439,7 +2440,6 @@ static PyObject *
 bitarray_unpack(bitarrayobject *self, PyObject *args, PyObject *kwds)
 {
     static char *kwlist[] = {"zero", "one", NULL};
-    Py_ssize_t nbits;
     PyObject *res;
     char zero = 0x00, one = 0x01;
 
@@ -2448,8 +2448,7 @@ bitarray_unpack(bitarrayobject *self, PyObject *args, PyObject *kwds)
         return NULL;
 
     Py_BEGIN_CRITICAL_SECTION(self);
-    nbits = self->nbits;
-    res = PyBytes_FromStringAndSize(NULL, nbits);
+    res = PyBytes_FromStringAndSize(NULL, self->nbits);
     if (res)
         unpack_bits(self, PyBytes_AS_STRING(res), zero, one);
     Py_END_CRITICAL_SECTION();
