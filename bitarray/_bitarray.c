@@ -1943,7 +1943,7 @@ static PyObject *
 repr_lock_held(bitarrayobject *self)
 {
     PyObject *res;
-    Py_ssize_t nbits, strsize, i;
+    Py_ssize_t nbits, strsize;
     char *str;
 
     nbits = self->nbits;
@@ -1962,10 +1962,7 @@ repr_lock_held(bitarrayobject *self)
         return PyErr_NoMemory();
 
     strcpy(str, "bitarray('");  /* has length 10 */
-
-    for (i = 0; i < nbits; i++)
-        str[i + 10] = getbit(self, i) + '0';
-
+    unpack_bits(self, str + 10, '0', '1');
     str[strsize - 2] = '\'';
     str[strsize - 1] = ')';
     /* we know the string length beforehand - not null-terminated */
