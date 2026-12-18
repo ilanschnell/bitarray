@@ -1,3 +1,7 @@
+20XX-XX-XX  3.13.1:
+-------------------
+
+
 2026-12-18  3.13.0:
 -------------------
   * add `util.mmap_bitarray`, a context manager for a bitarray backed by
