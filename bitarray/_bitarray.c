@@ -1086,6 +1086,32 @@ set_item(bitarrayobject *self, Py_ssize_t i, PyObject *value)
     return 0;
 }
 
+static inline void
+unpack_byte(char *str, char c, const char *mask, int n, char zero, char one)
+{
+    int k;
+
+    assert(n <= 8);
+
+    for (k = 0; k < n; k++)
+        str[k] = (c & mask[k]) ? one : zero;
+}
+
+/* Write one byte for each bit in self using the given byte values. */
+static void
+unpack_bits(bitarrayobject *self, char *str, char zero, char one)
+{
+    const char *mask = bitmask_table[IS_BE(self)];
+    const Py_ssize_t nbits = self->nbits;
+    Py_ssize_t i;
+
+    for (i = 0; i < nbits / 8; i++, str += 8)
+        unpack_byte(str, self->ob_item[i], mask, 8, zero, one);
+
+    if (nbits % 8)
+        unpack_byte(str, self->ob_item[i], mask, nbits % 8, zero, one);
+}
+
 static int
 extend_bitarray(bitarrayobject *self, bitarrayobject *other)
 {
@@ -2407,37 +2433,17 @@ When grouped, the string `sep` is inserted between groups\n\
 of `group` characters, default is a space.");
 
 
-static inline void
-unpack_byte(char *str, char c, const char *mask, int n, char zero, char one)
-{
-    int k;
-
-    assert(n <= 8);
-
-    for (k = 0; k < n; k++)
-        str[k] = (c & mask[k]) ? one : zero;
-}
-
 static PyObject *
 unpack_lock_held(bitarrayobject *self, char zero, char one)
 {
-    const char *mask = bitmask_table[IS_BE(self)];
     const Py_ssize_t nbits = self->nbits;
     PyObject *bytes;
-    Py_ssize_t i;
-    char *str;
 
     bytes = PyBytes_FromStringAndSize(NULL, nbits);
     if (bytes == NULL)
         return NULL;
 
-    str = PyBytes_AsString(bytes);
-    for (i = 0; i < nbits / 8; i++, str += 8)
-        unpack_byte(str, self->ob_item[i], mask, 8, zero, one);
-
-    if (nbits % 8)
-        unpack_byte(str, self->ob_item[i], mask, nbits % 8, zero, one);
-
+    unpack_bits(self, PyBytes_AS_STRING(bytes), zero, one);
     return bytes;
 }
 
