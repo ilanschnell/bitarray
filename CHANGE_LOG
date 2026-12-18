@@ -5,6 +5,7 @@
   * add `util.prefix_xor()` for computing cumulative bit parity
   * add `util.adjacent_xor()`, the inverse of `util.prefix_xor()`
   * optimize sub-bitarray searches using lookup tables, see #263
+  * optimize `.pack()`, `.unpack()`, ungrouped `.to01()`, and `repr()`
   * fix a thread-safety issue in `.buffer_info()`
 
 
