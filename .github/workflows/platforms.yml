@@ -58,13 +58,13 @@ jobs:
       - name: Build and test on NetBSD 11
         uses: vmactions/netbsd-vm@v1
         with:
-          release: "11"
+          release: "11.0"
           arch: x86_64
           sync: scp
           copyback: false
           usesh: true
           prepare: |
-            /usr/sbin/pkg_add python314 py314-setuptools
+            /usr/sbin/pkg_add -v python314 py314-setuptools
           run: |
             python3.14 setup.py build_ext --inplace
             python3.14 -c \
