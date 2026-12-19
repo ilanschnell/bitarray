@@ -927,7 +927,6 @@ getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
 {
     const Py_ssize_t byte = start / 8;
     const int offset = start % 8;
-    const int mask = (1 << m) - 1;
     unsigned int x = buff[byte];
 
     assert(m >= 1 && offset + m <= 16 && start >= 0);
@@ -940,10 +939,10 @@ getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
     }
     else {                      /* little-endian */
         if (offset + m > 8)
-            x |= buff[byte + 1] << 8;
+            x |= ((unsigned int) buff[byte + 1]) << 8;
         x >>= offset;
     }
-    x &= mask;
+    x &= (1U << m) - 1;         /* keep lowest m bits */
     assert(x < (1 << m));
     return x;
 }
