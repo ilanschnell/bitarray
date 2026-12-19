@@ -109,6 +109,33 @@ static const char ones_table[2][8] = {
     {0x00, 0x80, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc, 0xfe},  /* big endian */
 };
 
+/* Return the integer represented by m bits starting at start.
+   The bits may span two bytes and are interpreted using bit-endianness be. */
+static inline unsigned int
+getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
+{
+    const Py_ssize_t byte = start / 8;
+    const int offset = start % 8;
+    unsigned int x;
+
+    assert(m >= 1 && offset + m <= 16 && start >= 0);
+
+    x = buff[byte];
+    if (be) {                   /* big-endian */
+        x <<= 8;
+        if (offset + m > 8)
+            x |= buff[byte + 1];
+        x >>= 16 - offset - m;
+    }
+    else {                      /* little-endian */
+        if (offset + m > 8)
+            x |= ((unsigned int) buff[byte + 1]) << 8;
+        x >>= offset;
+    }
+    x &= (1U << m) - 1;         /* keep lowest m bits */
+    return x;
+}
+
 /* Return last byte in buffer with pad bits zeroed out.
    If the length of the bitarray is a multiple of 8 (which includes an empty
    bitarray), 0 is returned. */

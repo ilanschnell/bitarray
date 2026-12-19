@@ -920,33 +920,6 @@ static const char base64_alphabet[] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 
-/* Return the integer represented by m bits starting at start.
-   The bits may span two bytes and are interpreted using bit-endianness be. */
-static unsigned int
-getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
-{
-    const Py_ssize_t byte = start / 8;
-    const int offset = start % 8;
-    unsigned int x = buff[byte];
-
-    assert(m >= 1 && offset + m <= 16 && start >= 0);
-
-    if (be) {                   /* big-endian */
-        x <<= 8;
-        if (offset + m > 8)
-            x |= buff[byte + 1];
-        x >>= 16 - offset - m;
-    }
-    else {                      /* little-endian */
-        if (offset + m > 8)
-            x |= ((unsigned int) buff[byte + 1]) << 8;
-        x >>= offset;
-    }
-    x &= (1U << m) - 1;         /* keep lowest m bits */
-    assert(x < (1 << m));
-    return x;
-}
-
 /* return ASCII string from bitarray and base length m,
    on failure set exception and return NULL */
 static char *

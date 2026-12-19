@@ -580,6 +580,7 @@ set_range(bitarrayobject *self,
 static Py_ssize_t
 count_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
 {
+    const char *buff = self->ob_item;
     const Py_ssize_t n = b - a;
     Py_ssize_t cnt = 0;
 
@@ -589,11 +590,11 @@ count_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
     if (n >= 64) {
         Py_ssize_t p1, p2, w;
 
-        w = aligned_words(self->ob_item, BYTES(a), b / 8, &p1, &p2);
+        w = aligned_words(buff, BYTES(a), b / 8, &p1, &p2);
 
         cnt += count_span(self, a, 8 * p1);
         if (w)
-            cnt += popcnt_words((uint64_t *) (self->ob_item + p1), w);
+            cnt += popcnt_words((uint64_t *) (buff + p1), w);
         cnt += count_span(self, 8 * p2, b);
     }
     else if (n >= 8) {
@@ -606,14 +607,13 @@ count_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
         if (m) {                /* starting at ca count in m bytes */
             uint64_t tmp = 0;
             /* copy bytes we want to count into tmp word */
-            memcpy((char *) &tmp, self->ob_item + ca, (size_t) m);
+            memcpy((char *) &tmp, buff + ca, (size_t) m);
             cnt += popcnt_64(tmp);
         }
         cnt += count_span(self, 8 * cb, b);
     }
-    else {                                /* (bit-) range(a, b) */
-        while (a < b)
-            cnt += getbit(self, a++);
+    else if (n > 0) {                     /* (bit-) range(a, b) */
+        cnt = popcnt_64(getbits((unsigned char *) buff, IS_BE(self), a, n));
     }
     return cnt;
 }
