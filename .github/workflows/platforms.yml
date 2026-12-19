@@ -60,6 +60,8 @@ jobs:
         with:
           release: "11"
           arch: x86_64
+          sync: scp
+          copyback: false
           usesh: true
           prepare: |
             /usr/sbin/pkg_add python314 py314-setuptools
