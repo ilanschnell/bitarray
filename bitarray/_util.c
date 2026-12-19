@@ -908,9 +908,17 @@ PyDoc_STRVAR(deserialize_doc,
 Return a bitarray given a bytes-like representation such as returned\n\
 by `serialize()`.");
 
-/* ----------------------------- hexadecimal --------------------------- */
+/* ----------------------- base 2, 4, 8, 16, 32, 64 -------------------- */
 
 static const char hexdigits[] = "0123456789abcdef";
+
+/* RFC 4648 Base32 alphabet */
+static const char base32_alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+/* standard base 64 alphabet - also described in RFC 4648 */
+static const char base64_alphabet[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
 
 static int
 hex_to_int(char c)
@@ -922,6 +930,172 @@ hex_to_int(char c)
     if ('A' <= c && c <= 'F')
         return c - 'A' + 10;
     return -1;
+}
+
+static signed char digit_table[2][128];
+
+static void
+setup_digit_table(void)
+{
+    int i;
+
+    memset(digit_table, 0xff, sizeof digit_table);  /* 0xff -> -1 */
+    for (i = 0; i < 32; i++)
+        digit_table[0][(unsigned char) base32_alphabet[i]] = i;
+    for (i = 0; i < 64; i++)
+        digit_table[1][(unsigned char) base64_alphabet[i]] = i;
+}
+
+/* Given the length of the base m in [1..6] and a character c, return
+   its index in the base 2**m alphabet, or -1 if c is not included.
+   Note: i >> m is true when i is not in range(0, 2**m) */
+static int
+digit_to_int(int m, char c)
+{
+    int i;
+
+    assert(1 <= m && m <= 6);
+    if (m < 5) {                                 /* base 2, 4, 8, 16 */
+        i = hex_to_int(c);
+        return (i >> m) ? -1 : i;
+    }
+
+    if (0x80 & c)  /* non-ASCII */
+        return -1;
+
+    return digit_table[m - 5][(unsigned char) c];      /* base 32, 64 */
+}
+
+static int
+ascii_isspace(unsigned char c)  /* Py_ISSPACE is not defined on PyPy */
+{
+    return c == ' ' || ('\t' <= c && c <= '\r');
+}
+
+/* Return the integer represented by m bits starting at start.
+   The bits may span two bytes and are interpreted using bit-endianness be. */
+static int
+getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
+{
+    const Py_ssize_t byte = start / 8;
+    const int offset = start % 8;
+    const int mask = (1 << m) - 1;
+    unsigned int x = buff[byte];
+
+    assert(1 <= m && m <= 6 && start >= 0);
+
+    if (be) {                   /* big-endian */
+        x <<= 8;
+        if (offset + m > 8)
+            x |= buff[byte + 1];
+        return (x >> (16 - offset - m)) & mask;
+    }
+    else {                      /* little-endian */
+        if (offset + m > 8)
+            x |= (unsigned int) buff[byte + 1] << 8;
+        return (x >> offset) & mask;
+    }
+}
+
+/* return ASCII string from bitarray and base length m,
+   on failure set exception and return NULL */
+static char *
+ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
+{
+    const unsigned char *buff = (unsigned char *) a->ob_item;
+    const int be = IS_BE(a);
+    const char *alphabet;
+    size_t nsep, j;
+    Py_ssize_t strsize, i;
+    char *str;
+
+    assert(1 <= m && m <= 6 && a->nbits % m == 0);
+
+    switch (m) {
+    case 5: alphabet = base32_alphabet; break;
+    case 6: alphabet = base64_alphabet; break;
+    default: alphabet = hexdigits;
+    }
+
+    strsize = strsize_with_sep(a->nbits / m, group, sep, &nsep);
+    if (strsize < 0)
+        return NULL;
+
+    str = PyMem_New(char, (size_t) strsize + 1);
+    if (str == NULL) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+    for (i = j = 0; i < a->nbits / m; i++) {
+        int x;
+
+        if (nsep && i && i % group == 0) {
+            memcpy(str + j, sep, nsep);
+            j += nsep;
+        }
+        x = getbits(buff, be, i * m, m);
+        assert(x < (1 << m));
+        str[j++] = alphabet[x];
+    }
+    assert(j == (size_t) strsize);
+    str[strsize] = 0;  /* terminate string */
+    return str;
+}
+
+/* Store the low m bits of x in the zero-initialized bit range starting at
+   start.  The range may span two bytes and uses bit-endianness be. */
+static void
+setbits(unsigned char *buff, int be, Py_ssize_t start, int m, int x)
+{
+    const Py_ssize_t byte = start / 8;
+    const int offset = start % 8;
+    unsigned int word;
+
+    assert(1 <= m && m <= 6 && start >= 0);
+    assert(0 <= x && x < (1 << m));
+
+    if (be) {                   /* big-endian */
+        word = (unsigned int) x << (16 - offset - m);
+        buff[byte] |= (unsigned char) (word >> 8);
+        if (offset + m > 8)
+            buff[byte + 1] |= (unsigned char) word;
+    }
+    else {                      /* little-endian */
+        word = (unsigned int) x << offset;
+        buff[byte] |= (unsigned char) word;
+        if (offset + m > 8)
+            buff[byte + 1] |= (unsigned char) (word >> 8);
+    }
+}
+
+/* translate ASCII digits (with base length m) into bitarray buffer */
+static int
+base2ba_lock_held(bitarrayobject *a, Py_buffer asciistr, int m)
+{
+    const char *str = asciistr.buf;
+    unsigned char *buff = (unsigned char *) a->ob_item;
+    const int be = IS_BE(a);
+    Py_ssize_t i = 0, j;
+
+    assert(a->nbits == asciistr.len * m && 1 <= m && m <= 6);
+
+    for (j = 0; j < asciistr.len; j++) {
+        unsigned char c = str[j];
+        int x = digit_to_int(m, c);
+
+        if (x < 0) {
+            if (ascii_isspace(c))
+                continue;
+            PyErr_Format(PyExc_ValueError, "invalid digit found for "
+                         "base%d, got '%c' (0x%02x)", 1 << m, c, c);
+            return -1;
+        }
+        assert(x < (1 << m));
+        setbits(buff, be, i, m, x);
+        i += m;
+    }
+    assert(i <= a->nbits);
+    return resize_lite(a, i);  /* in case we ignored whitespace */
 }
 
 /* return hexadecimal string from bitarray,
@@ -1005,12 +1179,6 @@ When grouped, the string `sep` is inserted between groups\n\
 of `group` characters, default is a space.");
 
 
-static int
-ascii_isspace(unsigned char c)  /* Py_ISSPACE is not defined on PyPy */
-{
-    return c == ' ' || ('\t' <= c && c <= '\r');
-}
-
 /* Translate hexadecimal digits from 'hexstr' into the bitarray 'a' buffer,
    which must be initialized to zeros.
    Each digit corresponds to 4 bits in the bitarray.
@@ -1089,48 +1257,6 @@ Bitarray of hexadecimal representation.  hexstr may contain any number\n\
 (including odd numbers) of hex digits (upper or lower case).\n\
 ASCII whitespace is ignored.");
 
-/* ----------------------- base 2, 4, 8, 16, 32, 64 -------------------- */
-
-/* RFC 4648 Base32 alphabet */
-static const char base32_alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-/* standard base 64 alphabet - also described in RFC 4648 */
-static const char base64_alphabet[] =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-static signed char digit_table[2][128];
-
-static void
-setup_digit_table(void)
-{
-    int i;
-
-    memset(digit_table, 0xff, sizeof digit_table);  /* 0xff -> -1 */
-    for (i = 0; i < 32; i++)
-        digit_table[0][(unsigned char) base32_alphabet[i]] = i;
-    for (i = 0; i < 64; i++)
-        digit_table[1][(unsigned char) base64_alphabet[i]] = i;
-}
-
-/* Given the length of the base m in [1..6] and a character c, return
-   its index in the base 2**m alphabet, or -1 if c is not included.
-   Note: i >> m is true when i is not in range(0, 2**m) */
-static int
-digit_to_int(int m, char c)
-{
-    int i;
-
-    assert(1 <= m && m <= 6);
-    if (m < 5) {                                 /* base 2, 4, 8, 16 */
-        i = hex_to_int(c);
-        return (i >> m) ? -1 : i;
-    }
-
-    if (0x80 & c)  /* non-ASCII */
-        return -1;
-
-    return digit_table[m - 5][(unsigned char) c];      /* base 32, 64 */
-}
 
 /* return m = log2(n) for m in [1..6] */
 static int
@@ -1144,76 +1270,6 @@ base_to_length(int n)
     }
     PyErr_SetString(PyExc_ValueError, "base must be 2, 4, 8, 16, 32 or 64");
     return -1;
-}
-
-/* Return the integer represented by m bits starting at start.
-   The bits may span two bytes and are interpreted using bit-endianness be. */
-static int
-getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
-{
-    const Py_ssize_t byte = start / 8;
-    const int offset = start % 8;
-    const int mask = (1 << m) - 1;
-    unsigned int x = buff[byte];
-
-    assert(1 <= m && m <= 6 && start >= 0);
-
-    if (be) {                   /* big-endian */
-        x <<= 8;
-        if (offset + m > 8)
-            x |= buff[byte + 1];
-        return (x >> (16 - offset - m)) & mask;
-    }
-    else {                      /* little-endian */
-        if (offset + m > 8)
-            x |= (unsigned int) buff[byte + 1] << 8;
-        return (x >> offset) & mask;
-    }
-}
-
-/* return ASCII string from bitarray and base length m,
-   on failure set exception and return NULL */
-static char *
-ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
-{
-    const unsigned char *buff = (unsigned char *) a->ob_item;
-    const int be = IS_BE(a);
-    const char *alphabet;
-    size_t nsep, j;
-    Py_ssize_t strsize, i;
-    char *str;
-
-    assert(1 <= m && m <= 6 && a->nbits % m == 0);
-
-    switch (m) {
-    case 5: alphabet = base32_alphabet; break;
-    case 6: alphabet = base64_alphabet; break;
-    default: alphabet = hexdigits;
-    }
-
-    strsize = strsize_with_sep(a->nbits / m, group, sep, &nsep);
-    if (strsize < 0)
-        return NULL;
-
-    str = PyMem_New(char, (size_t) strsize + 1);
-    if (str == NULL) {
-        PyErr_NoMemory();
-        return NULL;
-    }
-    for (i = j = 0; i < a->nbits / m; i++) {
-        int x;
-
-        if (nsep && i && i % group == 0) {
-            memcpy(str + j, sep, nsep);
-            j += nsep;
-        }
-        x = getbits(buff, be, i * m, m);
-        assert(x < (1 << m));
-        str[j++] = alphabet[x];
-    }
-    assert(j == (size_t) strsize);
-    str[strsize] = 0;  /* terminate string */
-    return str;
 }
 
 static PyObject *
@@ -1272,62 +1328,6 @@ standard base 64 alphabet is used.\n\
 When grouped, the string `sep` is inserted between groups\n\
 of `group` characters, default is a space.");
 
-
-/* Store the low m bits of x in the zero-initialized bit range starting at
-   start.  The range may span two bytes and uses bit-endianness be. */
-static void
-setbits(unsigned char *buff, int be, Py_ssize_t start, int m, int x)
-{
-    const Py_ssize_t byte = start / 8;
-    const int offset = start % 8;
-    unsigned int word;
-
-    assert(1 <= m && m <= 6 && start >= 0);
-    assert(0 <= x && x < (1 << m));
-
-    if (be) {                   /* big-endian */
-        word = (unsigned int) x << (16 - offset - m);
-        buff[byte] |= (unsigned char) (word >> 8);
-        if (offset + m > 8)
-            buff[byte + 1] |= (unsigned char) word;
-    }
-    else {                      /* little-endian */
-        word = (unsigned int) x << offset;
-        buff[byte] |= (unsigned char) word;
-        if (offset + m > 8)
-            buff[byte + 1] |= (unsigned char) (word >> 8);
-    }
-}
-
-/* translate ASCII digits (with base length m) into bitarray buffer */
-static int
-base2ba_lock_held(bitarrayobject *a, Py_buffer asciistr, int m)
-{
-    const char *str = asciistr.buf;
-    unsigned char *buff = (unsigned char *) a->ob_item;
-    const int be = IS_BE(a);
-    Py_ssize_t i = 0, j;
-
-    assert(a->nbits == asciistr.len * m && 1 <= m && m <= 6);
-
-    for (j = 0; j < asciistr.len; j++) {
-        unsigned char c = str[j];
-        int x = digit_to_int(m, c);
-
-        if (x < 0) {
-            if (ascii_isspace(c))
-                continue;
-            PyErr_Format(PyExc_ValueError, "invalid digit found for "
-                         "base%d, got '%c' (0x%02x)", 1 << m, c, c);
-            return -1;
-        }
-        assert(x < (1 << m));
-        setbits(buff, be, i, m, x);
-        i += m;
-    }
-    assert(i <= a->nbits);
-    return resize_lite(a, i);  /* in case we ignored whitespace */
-}
 
 static PyObject *
 base2ba(PyObject *module, PyObject *args, PyObject *kwds)
