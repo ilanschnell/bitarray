@@ -922,7 +922,7 @@ static const char base64_alphabet[] =
 
 /* Return the integer represented by m bits starting at start.
    The bits may span two bytes and are interpreted using bit-endianness be. */
-static int
+static unsigned int
 getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
 {
     const Py_ssize_t byte = start / 8;
@@ -930,19 +930,22 @@ getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
     const int mask = (1 << m) - 1;
     unsigned int x = buff[byte];
 
-    assert(1 <= m && m <= 6 && start >= 0);
+    assert(m >= 1 && offset + m <= 16 && start >= 0);
 
     if (be) {                   /* big-endian */
         x <<= 8;
         if (offset + m > 8)
             x |= buff[byte + 1];
-        return (x >> (16 - offset - m)) & mask;
+        x >>= 16 - offset - m;
     }
     else {                      /* little-endian */
         if (offset + m > 8)
-            x |= (unsigned int) buff[byte + 1] << 8;
-        return (x >> offset) & mask;
+            x |= buff[byte + 1] << 8;
+        x >>= offset;
     }
+    x &= mask;
+    assert(x < (1 << m));
+    return x;
 }
 
 /* return ASCII string from bitarray and base length m,
@@ -975,15 +978,11 @@ ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
         return NULL;
     }
     for (i = j = 0; i < a->nbits / m; i++) {
-        int x;
-
         if (nsep && i && i % group == 0) {
             memcpy(str + j, sep, nsep);
             j += nsep;
         }
-        x = getbits(buff, be, i * m, m);
-        assert(x < (1 << m));
-        str[j++] = alphabet[x];
+        str[j++] = alphabet[getbits(buff, be, i * m, m)];
     }
     assert(j == (size_t) strsize);
     str[strsize] = 0;  /* terminate string */
@@ -1045,26 +1044,25 @@ ascii_isspace(unsigned char c)  /* Py_ISSPACE is not defined on PyPy */
 /* Store the low m bits of x in the zero-initialized bit range starting at
    start.  The range may span two bytes and uses bit-endianness be. */
 static void
-setbits(unsigned char *buff, int be, Py_ssize_t start, int m, int x)
+setbits(unsigned char *buff, int be, Py_ssize_t start, int m, unsigned int x)
 {
     const Py_ssize_t byte = start / 8;
     const int offset = start % 8;
-    unsigned int word;
 
-    assert(1 <= m && m <= 6 && start >= 0);
-    assert(0 <= x && x < (1 << m));
+    assert(m >= 1 && offset + m <= 16 && start >= 0);
+    assert(x < (1 << m));
 
     if (be) {                   /* big-endian */
-        word = (unsigned int) x << (16 - offset - m);
-        buff[byte] |= (unsigned char) (word >> 8);
+        x <<= 16 - offset - m;
+        buff[byte] |= (unsigned char) (x >> 8);
         if (offset + m > 8)
-            buff[byte + 1] |= (unsigned char) word;
+            buff[byte + 1] |= (unsigned char) x;
     }
     else {                      /* little-endian */
-        word = (unsigned int) x << offset;
-        buff[byte] |= (unsigned char) word;
+        x <<= offset;
+        buff[byte] |= (unsigned char) x;
         if (offset + m > 8)
-            buff[byte + 1] |= (unsigned char) (word >> 8);
+            buff[byte + 1] |= (unsigned char) (x >> 8);
     }
 }
 
