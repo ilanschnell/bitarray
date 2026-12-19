@@ -1,5 +1,6 @@
 20XX-XX-XX  3.13.1:
 -------------------
+  * optimize `base2ba()`, `ba2base()` and `hex2ba()`
 
 
 2026-12-18  3.13.0:

@@ -920,58 +920,6 @@ static const char base64_alphabet[] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 
-static int
-hex_to_int(char c)
-{
-    if ('0' <= c && c <= '9')
-        return c - '0';
-    if ('a' <= c && c <= 'f')
-        return c - 'a' + 10;
-    if ('A' <= c && c <= 'F')
-        return c - 'A' + 10;
-    return -1;
-}
-
-static signed char digit_table[2][128];
-
-static void
-setup_digit_table(void)
-{
-    int i;
-
-    memset(digit_table, 0xff, sizeof digit_table);  /* 0xff -> -1 */
-    for (i = 0; i < 32; i++)
-        digit_table[0][(unsigned char) base32_alphabet[i]] = i;
-    for (i = 0; i < 64; i++)
-        digit_table[1][(unsigned char) base64_alphabet[i]] = i;
-}
-
-/* Given the length of the base m in [1..6] and a character c, return
-   its index in the base 2**m alphabet, or -1 if c is not included.
-   Note: i >> m is true when i is not in range(0, 2**m) */
-static int
-digit_to_int(int m, char c)
-{
-    int i;
-
-    assert(1 <= m && m <= 6);
-    if (m < 5) {                                 /* base 2, 4, 8, 16 */
-        i = hex_to_int(c);
-        return (i >> m) ? -1 : i;
-    }
-
-    if (0x80 & c)  /* non-ASCII */
-        return -1;
-
-    return digit_table[m - 5][(unsigned char) c];      /* base 32, 64 */
-}
-
-static int
-ascii_isspace(unsigned char c)  /* Py_ISSPACE is not defined on PyPy */
-{
-    return c == ' ' || ('\t' <= c && c <= '\r');
-}
-
 /* Return the integer represented by m bits starting at start.
    The bits may span two bytes and are interpreted using bit-endianness be. */
 static int
@@ -1040,6 +988,58 @@ ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
     assert(j == (size_t) strsize);
     str[strsize] = 0;  /* terminate string */
     return str;
+}
+
+static int
+hex_to_int(char c)
+{
+    if ('0' <= c && c <= '9')
+        return c - '0';
+    if ('a' <= c && c <= 'f')
+        return c - 'a' + 10;
+    if ('A' <= c && c <= 'F')
+        return c - 'A' + 10;
+    return -1;
+}
+
+static signed char digit_table[2][128];
+
+static void
+setup_digit_table(void)
+{
+    int i;
+
+    memset(digit_table, 0xff, sizeof digit_table);  /* 0xff -> -1 */
+    for (i = 0; i < 32; i++)
+        digit_table[0][(unsigned char) base32_alphabet[i]] = i;
+    for (i = 0; i < 64; i++)
+        digit_table[1][(unsigned char) base64_alphabet[i]] = i;
+}
+
+/* Given the length of the base m in [1..6] and a character c, return
+   its index in the base 2**m alphabet, or -1 if c is not included.
+   Note: i >> m is true when i is not in range(0, 2**m) */
+static int
+digit_to_int(int m, char c)
+{
+    int i;
+
+    assert(1 <= m && m <= 6);
+    if (m < 5) {                                 /* base 2, 4, 8, 16 */
+        i = hex_to_int(c);
+        return (i >> m) ? -1 : i;
+    }
+
+    if (0x80 & c)  /* non-ASCII */
+        return -1;
+
+    return digit_table[m - 5][(unsigned char) c];      /* base 32, 64 */
+}
+
+static int
+ascii_isspace(unsigned char c)  /* Py_ISSPACE is not defined on PyPy */
+{
+    return c == ' ' || ('\t' <= c && c <= '\r');
 }
 
 /* Store the low m bits of x in the zero-initialized bit range starting at
