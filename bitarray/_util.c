@@ -1070,7 +1070,7 @@ setbits(unsigned char *buff, int be, Py_ssize_t start, int m, int x)
 
 /* translate ASCII digits (with base length m) into bitarray buffer */
 static int
-base2ba_lock_held(bitarrayobject *a, Py_buffer asciistr, int m)
+base2ba_lock_held(bitarrayobject *a, int m, Py_buffer asciistr)
 {
     const char *str = asciistr.buf;
     unsigned char *buff = (unsigned char *) a->ob_item;
@@ -1098,39 +1098,6 @@ base2ba_lock_held(bitarrayobject *a, Py_buffer asciistr, int m)
     return resize_lite(a, i);  /* in case we ignored whitespace */
 }
 
-/* return hexadecimal string from bitarray,
-   on failure set exception and return NULL */
-static char *
-ba2hex_lock_held(bitarrayobject *a, Py_ssize_t group, const char *sep)
-{
-    const int be = IS_BE(a);
-    size_t nsep, j;
-    Py_ssize_t strsize, i;
-    char *buff = a->ob_item, *str;
-
-    strsize = strsize_with_sep(a->nbits / 4, group, sep, &nsep);
-    if (strsize < 0)
-        return NULL;
-
-    str = PyMem_New(char, (size_t) strsize + 1);
-    if (str == NULL) {
-        PyErr_NoMemory();
-        return NULL;
-    }
-    for (i = j = 0; i < a->nbits / 4; i++) {
-        unsigned char c = buff[i / 2];
-
-        if (nsep && i && i % group == 0) {
-            memcpy(str + j, sep, nsep);
-            j += nsep;
-        }
-        str[j++] = hexdigits[(i + be) % 2 ? c >> 4 : 0x0f & c];
-    }
-    assert(j == (size_t) strsize);
-    str[strsize] = 0;  /* terminate string */
-    return str;
-}
-
 static PyObject *
 ba2hex(PyObject *module, PyObject *args, PyObject *kwds)
 {
@@ -1154,7 +1121,7 @@ ba2hex(PyObject *module, PyObject *args, PyObject *kwds)
     Py_BEGIN_CRITICAL_SECTION(a);
     nbits = a->nbits;
     if (nbits % 4 == 0)
-        str = ba2hex_lock_held(a, group, sep);
+        str = ba2base_lock_held(a, 4, group, sep);
     Py_END_CRITICAL_SECTION();
 
     if (nbits % 4) {
@@ -1178,38 +1145,6 @@ the bitarray (which has to be multiple of 4 in length).\n\
 When grouped, the string `sep` is inserted between groups\n\
 of `group` characters, default is a space.");
 
-
-/* Translate hexadecimal digits from 'hexstr' into the bitarray 'a' buffer,
-   which must be initialized to zeros.
-   Each digit corresponds to 4 bits in the bitarray.
-   Note that the number of hexadecimal digits may be odd. */
-static int
-hex2ba_lock_held(bitarrayobject *a, Py_buffer hexstr)
-{
-    const int be = IS_BE(a);
-    const char *str = hexstr.buf;
-    Py_ssize_t i = 0, j;
-
-    assert(a->nbits == 4 * hexstr.len);
-
-    for (j = 0; j < hexstr.len; j++) {
-        unsigned char c = str[j];
-        int x = hex_to_int(c);
-
-        if (x < 0) {
-            if (ascii_isspace(c))
-                continue;
-            PyErr_Format(PyExc_ValueError, "invalid digit found for "
-                         "base16, got '%c' (0x%02x)", c, c);
-            return -1;
-        }
-        assert(x >> 4 == 0);
-        a->ob_item[i / 2] |= x << 4 * ((i + be) % 2);
-        i++;
-    }
-    assert(i <= a->nbits);
-    return resize_lite(a, 4 * i);  /* in case we ignored whitespace */
-}
 
 static PyObject *
 hex2ba(PyObject *module, PyObject *args, PyObject *kwds)
@@ -1235,7 +1170,7 @@ hex2ba(PyObject *module, PyObject *args, PyObject *kwds)
         goto error;
 
     Py_BEGIN_CRITICAL_SECTION(hexstr.obj);
-    ret = hex2ba_lock_held(a, hexstr);
+    ret = base2ba_lock_held(a, 4, hexstr);
     Py_END_CRITICAL_SECTION();
 
     if (ret < 0)
@@ -1357,7 +1292,7 @@ base2ba(PyObject *module, PyObject *args, PyObject *kwds)
         goto error;
 
     Py_BEGIN_CRITICAL_SECTION(asciistr.obj);
-    ret = base2ba_lock_held(a, asciistr, m);
+    ret = base2ba_lock_held(a, m, asciistr);
     Py_END_CRITICAL_SECTION();
 
     if (ret < 0)
