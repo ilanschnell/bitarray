@@ -890,28 +890,30 @@ findstate_update(findstate **state, bitarrayobject *sub, int endian)
     return 0;
 }
 
-/* Return whether sub matches self starting at position pos. */
+/* Return whether the first n bits of sub match self starting at pos. */
 static int
-complete_match(bitarrayobject *self, Py_ssize_t pos, bitarrayobject *sub)
+complete_match(bitarrayobject *self, Py_ssize_t pos,
+               bitarrayobject *sub, Py_ssize_t n)
 {
     const unsigned char *self_buff = (unsigned char *) self->ob_item;
     const unsigned char *sub_buff = (unsigned char *) sub->ob_item;
-    const Py_ssize_t sbits = sub->nbits;
-    Py_ssize_t i;
+    const int self_be = IS_BE(self), sub_be = IS_BE(sub);
+    Py_ssize_t i = 0;
 
-    assert(0 <= pos && pos <= self->nbits - sbits);
+    assert(0 <= pos && pos <= self->nbits - sub->nbits);
+    assert(0 <= n && n <= sub->nbits);
 
-    for (i = 0; i < sbits % 8; i++) {
+    for (; i < n % 8; i++) {
         if (getbit(self, pos + i) != getbit(sub, i))
             return 0;
     }
 
-    for (; i + 8 <= sbits; i += 8) {
+    for (; i + 8 <= n; i += 8) {
         unsigned int x, y;
 
-        x = getbits(self_buff, IS_BE(self), pos + i, 8);
-        y = getbits(sub_buff, IS_BE(sub), i, 8);
-        if (self->endian != sub->endian)
+        x = getbits(self_buff, self_be, pos + i, 8);
+        y = getbits(sub_buff, sub_be, i, 8);
+        if (self_be != sub_be)
             y = (unsigned char) reverse_trans[y];
 
         if (x != y)
@@ -954,7 +956,7 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
             if (candidates & (1U << i)) {
                 Py_ssize_t pos = 8 * j + i - astart;
 
-                if (astart == 0 || complete_match(self, pos, sub))
+                if (astart == 0 || complete_match(self, pos, sub, astart))
                     return pos;
             }
         }
@@ -973,7 +975,7 @@ find_sub_scalar(bitarrayobject *self, bitarrayobject *sub,
 
     for (pos = step < 0 ? stop - 1 : start;
               start <= pos && pos < stop; pos += step) {
-        if (complete_match(self, pos, sub))
+        if (complete_match(self, pos, sub, sub->nbits))
             return pos;
     }
     return -1;
