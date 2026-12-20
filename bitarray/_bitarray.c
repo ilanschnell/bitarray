@@ -894,20 +894,35 @@ findstate_update(findstate **state, bitarrayobject *sub, int endian)
 static int
 complete_match(bitarrayobject *self, Py_ssize_t pos, bitarrayobject *sub)
 {
+    const unsigned char *self_buff = (unsigned char *) self->ob_item;
+    const unsigned char *sub_buff = (unsigned char *) sub->ob_item;
     const Py_ssize_t sbits = sub->nbits;
     Py_ssize_t i;
 
     assert(0 <= pos && pos <= self->nbits - sbits);
 
-    for (i = 0; i < sbits; i++) {
+    for (i = 0; i < sbits % 8; i++) {
         if (getbit(self, pos + i) != getbit(sub, i))
             return 0;
     }
+
+    for (; i + 8 <= sbits; i += 8) {
+        unsigned int x, y;
+
+        x = getbits(self_buff, IS_BE(self), pos + i, 8);
+        y = getbits(sub_buff, IS_BE(sub), i, 8);
+        if (self->endian != sub->endian)
+            y = (unsigned char) reverse_trans[y];
+
+        if (x != y)
+            return 0;
+    }
+
     return 1;
 }
 
 /* Search candidate start positions in [start:stop], where stop is exclusive.
-   For sub-bitarrays longer than the anchor, verify candidates bit-by-bit. */
+   For sub-bitarrays longer than the anchor, verify candidates completely. */
 static Py_ssize_t
 find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
                 Py_ssize_t start, Py_ssize_t stop, int step)
