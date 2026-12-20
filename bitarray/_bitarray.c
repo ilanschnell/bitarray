@@ -1206,9 +1206,13 @@ store_word(bitarrayobject *self, Py_ssize_t start, uint64_t word,
     assert(start % 64 == 0);
     assert(0 < nbytes && nbytes <= 8);
 
-    if (IS_BE(self) != PY_BIG_ENDIAN)
-        swap_bytes((char *) &word, 8);
-
+    if (IS_BE(self) != PY_BIG_ENDIAN) {
+#if HAVE_BUILTIN_BSWAP64
+    word = builtin_bswap64(word);
+#else
+    swap_bytes((char *) &word, 8);
+#endif
+    }
     memcpy(self->ob_item + start / 8, &word, nbytes);
 }
 
@@ -1230,9 +1234,13 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
 
     /* preserve existing bits in an initial partial word */
     c = zlw(self);
-    if (big_endian != PY_BIG_ENDIAN)
-        swap_bytes((char *) &c, 8);
-
+    if (big_endian != PY_BIG_ENDIAN) {
+#if HAVE_BUILTIN_BSWAP64
+    c = builtin_bswap64(c);
+#else
+    swap_bytes((char *) &c, 8);
+#endif
+    }
     if (resize(self, nbits + length) < 0)
         return -1;
 
