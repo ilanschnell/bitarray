@@ -248,6 +248,17 @@ swap_bytes(char *p, Py_ssize_t n)
     }
 }
 
+static inline uint64_t
+swap_uint64_bytes(uint64_t word)
+{
+#if HAVE_BUILTIN_BSWAP64
+    return builtin_bswap64(word);
+#else
+    swap_bytes((char *) &word, 8);
+    return word;
+#endif
+}
+
 /* write 256 characters into table for given kernel operation */
 static inline void
 setup_table(char *table, char kop)
