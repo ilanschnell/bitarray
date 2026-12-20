@@ -2772,6 +2772,24 @@ mod_setup_table(PyObject *module, PyObject *obj)
     return PyBytes_FromStringAndSize(table, 256);
 }
 
+static PyObject *
+mod_getbits(PyObject *module, PyObject *args)
+{
+    bitarrayobject *a;
+    Py_ssize_t start;
+    int m, res;
+
+    if (!PyArg_ParseTuple(args, "O!ni", bitarray_type, (PyObject *) &a,
+                          &start, &m))
+        return NULL;
+
+    Py_BEGIN_CRITICAL_SECTION(a);
+    assert(0 <= start && 1 <= m && m <= a->nbits - start);
+    res = getbits((unsigned char *) a->ob_item, IS_BE(a), start, m);
+    Py_END_CRITICAL_SECTION();
+    return PyLong_FromLong(res);
+}
+
 /* Return zlw(a) as a new bitarray, rather than an int object.
    This makes testing easier, because the int result would depend
    on the machine byteorder. */
@@ -2958,6 +2976,7 @@ static PyMethodDef module_functions[] = {
 #ifndef NDEBUG
     /* functions exposed in debug mode for testing */
     {"_setup_table",   (PyCFunction) mod_setup_table,   METH_O,       0},
+    {"_getbits",       (PyCFunction) mod_getbits,       METH_VARARGS, 0},
     {"_zlw",           (PyCFunction) mod_zlw,           METH_O,       0},
     {"_aligned_words", (PyCFunction) mod_aligned_words, METH_VARARGS, 0},
     {"_adjust_slice",  (PyCFunction) mod_adjust_slice,  METH_VARARGS, 0},
