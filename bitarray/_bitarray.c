@@ -1197,15 +1197,30 @@ extend_sequence(bitarrayobject *self, PyObject *sequence)
     return 0;
 }
 
+/* Store the first nbytes of a bit-endian word at the 64-bit-aligned
+   bit position start. */
+static void
+store_word(bitarrayobject *self, Py_ssize_t start, uint64_t word,
+           Py_ssize_t nbytes)
+{
+    assert(start % 64 == 0);
+    assert(0 < nbytes && nbytes <= 8);
+
+    if (IS_BE(self) != PY_BIG_ENDIAN)
+        swap_bytes((char *) &word, 8);
+
+    memcpy(self->ob_item + start / 8, &word, nbytes);
+}
+
 static int
 extend_unicode01(bitarrayobject *self, PyObject *unicode)
 {
-    const char *table = bitmask_table[IS_BE(self)];
+    const int big_endian = IS_BE(self);
     const Py_ssize_t nbits = self->nbits;
     const Py_ssize_t length = PyUnicode_GET_LENGTH(unicode);
     Py_ssize_t i = nbits, j;  /* i is the current write index in self */
-    char c;             /* bit accumulator */
-    int k = nbits % 8;  /* number of bits in current output byte */
+    uint64_t c;          /* bit accumulator */
+    int k = nbits % 64;  /* number of bits in current output word */
 
     if (length > PY_SSIZE_T_MAX - nbits) {
         PyErr_Format(PyExc_OverflowError, "cannot extend bitarray of length "
@@ -1213,11 +1228,13 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
         return -1;
     }
 
+    /* preserve existing bits in an initial partial word */
+    c = zlw(self);
+    if (big_endian != PY_BIG_ENDIAN)
+        swap_bytes((char *) &c, 8);
+
     if (resize(self, nbits + length) < 0)
         return -1;
-
-    /* preserve existing bits in an initial partial byte */
-    c = k ? self->ob_item[nbits / 8] & ones_table[IS_BE(self)][k] : 0;
 
     for (j = 0; j < length; j++) {
         Py_UCS4 ch = PyUnicode_READ_CHAR(unicode, j);
@@ -1225,11 +1242,11 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
         switch (ch) {
         case '0':
         case '1':
-            /* Select the bit mask for '1' and zero for '0'. */
-            c |= (ch == '1') * table[k];
+            /* Shift the value 0 or 1 into its position in the word. */
+            c |= ((uint64_t) (ch == '1')) << (big_endian ? 63 - k : k);
             i++;
-            if (++k == 8) {  /* write complete byte and reset */
-                self->ob_item[i / 8 - 1] = c;
+            if (++k == 64) {  /* write complete word and reset */
+                store_word(self, i - 64, c, 8);
                 c = k = 0;
             }
             continue;
@@ -1245,8 +1262,8 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
         return -1;
     }
 
-    if (k && i > nbits)  /* flush partial byte when bits were appended */
-        self->ob_item[i / 8] = c;
+    if (k && i > nbits)  /* flush partial word when bits were appended */
+        store_word(self, i - k, c, (k + 7) / 8);
 
     return resize(self, i);  /* in case we ignored characters */
 }
