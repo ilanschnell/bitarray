@@ -968,6 +968,7 @@ static Py_ssize_t
 find_sub_scalar(bitarrayobject *self, bitarrayobject *sub,
                 Py_ssize_t start, Py_ssize_t stop, int step)
 {
+    const Py_ssize_t sbits = sub->nbits;
     Py_ssize_t pos;
 
     assert(0 <= start && start <= stop && stop <= self->nbits);
@@ -975,7 +976,7 @@ find_sub_scalar(bitarrayobject *self, bitarrayobject *sub,
 
     for (pos = step < 0 ? stop - 1 : start;
               start <= pos && pos < stop; pos += step) {
-        if (complete_match(self, pos, sub, sub->nbits))
+        if (complete_match(self, pos, sub, sbits))
             return pos;
     }
     return -1;

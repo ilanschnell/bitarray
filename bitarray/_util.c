@@ -1013,8 +1013,8 @@ ascii_isspace(unsigned char c)  /* Py_ISSPACE is not defined on PyPy */
     return c == ' ' || ('\t' <= c && c <= '\r');
 }
 
-/* Store the low m bits of x in the zero-initialized bit range starting at
-   start.  The range may span two bytes and uses bit-endianness be. */
+/* OR the low m bits of x into the bit range starting at start.
+   The range may span two bytes and uses bit-endianness be. */
 static void
 setbits(unsigned char *buff, int be, Py_ssize_t start, int m, unsigned int x)
 {
@@ -1373,11 +1373,13 @@ byte_length(Py_ssize_t i)
 static void
 set_span_1(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
 {
+    const Py_ssize_t n = b - a;
+
     assert(0 <= a && a <= self->nbits);
     assert(0 <= b && b <= self->nbits);
     assert(self->readonly == 0);
 
-    if (b >= a + 8) {
+    if (n >= 8) {
         const Py_ssize_t ca = BYTES(a);  /* char-range(ca, cb) */
         const Py_ssize_t cb = b / 8;
 
@@ -1387,9 +1389,9 @@ set_span_1(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
         memset(self->ob_item + ca, 0xff, (size_t) (cb - ca));
         set_span_1(self, 8 * cb, b);
     }
-    else {                               /* (bit-) range(a, b) */
-        while (a < b)
-            setbit(self, a++, 1);
+    else if (n > 0) {                    /* (bit-) range(a, b) */
+        setbits((unsigned char *) self->ob_item, IS_BE(self),
+                a, n, (1U << n) - 1);
     }
 }
 
