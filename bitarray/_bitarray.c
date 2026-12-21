@@ -841,17 +841,17 @@ static unsigned char
 pack_sub(bitarrayobject *sub, int abits, int endian)
 {
     const Py_ssize_t astart = sub->nbits - abits;  /* anchor start position */
-    unsigned int pattern;
+    const int be = endian == ENDIAN_BIG;
+    unsigned char pattern = 0;
+    int k;
 
     assert(2 <= abits && abits <= 8);
 
-    pattern = getbits((unsigned char *) sub->ob_item, IS_BE(sub),
-                      astart, abits);
-
-    if (sub->endian != endian)
-        pattern = (unsigned char) reverse_trans[pattern] >> (8 - abits);
-
-    return (unsigned char) pattern;
+    for (k = 0; k < abits; k++) {
+        if (getbit(sub, astart + k))
+            pattern |= 1U << (be ? abits - 1 - k : k);
+    }
+    return pattern;
 }
 
 /* Set the table entries for byte c.  Bit i in prefix[c] records whether
