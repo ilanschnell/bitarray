@@ -3,6 +3,8 @@
   * optimize `base2ba()`, `ba2base()` and `hex2ba()`
   * improve performance when extending bitarrays from Unicode strings
     containing 0 and 1
+  * improve performance when matching long sub-bitarrays
+  * speed up `.count()` for frequently occurring sub-bitarrays
 
 
 2026-12-18  3.13.0:
