@@ -841,17 +841,17 @@ static unsigned char
 pack_sub(bitarrayobject *sub, int abits, int endian)
 {
     const Py_ssize_t astart = sub->nbits - abits;  /* anchor start position */
-    const int be = endian == ENDIAN_BIG;
-    unsigned char pattern = 0;
-    int k;
+    unsigned int pattern;
 
     assert(2 <= abits && abits <= 8);
 
-    for (k = 0; k < abits; k++) {
-        if (getbit(sub, astart + k))
-            pattern |= 1U << (be ? abits - 1 - k : k);
-    }
-    return pattern;
+    pattern = getbits((unsigned char *) sub->ob_item, IS_BE(sub),
+                      astart, abits);
+
+    if (sub->endian != endian)
+        pattern = (unsigned char) reverse_trans[pattern] >> (8 - abits);
+
+    return (unsigned char) pattern;
 }
 
 /* Set the table entries for byte c.  Bit i in prefix[c] records whether
@@ -1149,13 +1149,20 @@ count_sub(bitarrayobject *self, bitarrayobject *sub,
     if (findstate_prepare(&state, sub, self->endian, stop - start) < 0)
         return -1;
 
-    while ((pos = find_sub(self, sub, start, stop, 0, &state)) >= 0) {
+    stop -= sbits - 1;
+    while (start < stop) {
+        if (state)
+            pos = find_sub_tables(self, sub, state, start, stop, 1);
+        else
+            pos = find_sub_scalar(self, sub, start, stop, 1);
+
+        if (pos < 0)
+            break;
+
         start = pos + sbits;
         cnt++;
     }
     PyMem_Free(state);
-    if (pos == -2)
-        return -1;
     return cnt;
 }
 
