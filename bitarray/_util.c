@@ -1016,7 +1016,7 @@ ascii_isspace(unsigned char c)  /* Py_ISSPACE is not defined on PyPy */
 /* OR the low m bits of x into the bit range starting at start.
    The range may span two bytes and uses bit-endianness be. */
 static void
-setbits(unsigned char *buff, int be, Py_ssize_t start, int m, unsigned int x)
+or_bits(unsigned char *buff, int be, Py_ssize_t start, int m, unsigned int x)
 {
     const Py_ssize_t byte = start / 8;
     const int offset = start % 8;
@@ -1061,7 +1061,7 @@ base2ba_lock_held(bitarrayobject *a, int m, Py_buffer asciistr)
             return -1;
         }
         assert(x < (1 << m));
-        setbits(buff, be, i, m, x);
+        or_bits(buff, be, i, m, x);
         i += m;
     }
     assert(i <= a->nbits);
@@ -1390,7 +1390,7 @@ set_span_1(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
         set_span_1(self, 8 * cb, b);
     }
     else if (n > 0) {                    /* (bit-) range(a, b) */
-        setbits((unsigned char *) self->ob_item, IS_BE(self),
+        or_bits((unsigned char *) self->ob_item, IS_BE(self),
                 a, n, (1U << n) - 1);
     }
 }
