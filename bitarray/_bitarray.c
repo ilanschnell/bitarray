@@ -466,27 +466,16 @@ static void
 invert_bits(bitarrayobject *self, Py_ssize_t start, int m)
 {
     const Py_ssize_t byte = start / 8;
-    const int offset = start % 8;
     unsigned char *buff = (unsigned char *) self->ob_item;
-    unsigned int mask;
+    unsigned int mask = place_bits(IS_BE(self), start, m, (1U << m) - 1);
 
     assert(self->readonly == 0);
-    assert(m >= 1 && offset + m <= 16);
-    assert(0 <= start && start <= self->nbits - m);
+    assert(start <= self->nbits - m);
 
-    mask = (1U << m) - 1;
-    if (IS_BE(self)) {          /* big-endian */
-        mask <<= 16 - offset - m;
-        buff[byte] ^= (unsigned char) (mask >> 8);
-        if (offset + m > 8)
-            buff[byte + 1] ^= (unsigned char) mask;
-    }
-    else {                      /* little-endian */
-        mask <<= offset;
-        buff[byte] ^= (unsigned char) mask;
-        if (offset + m > 8)
-            buff[byte + 1] ^= (unsigned char) (mask >> 8);
-    }
+    buff[byte] ^= (unsigned char) mask;
+    mask >>= 8;
+    if (mask)
+        buff[byte + 1] ^= (unsigned char) mask;
 }
 
 /* invert bits self[a:b] in-place */
@@ -556,38 +545,23 @@ static void
 set_bits(bitarrayobject *self, Py_ssize_t start, int m, int vi)
 {
     const Py_ssize_t byte = start / 8;
-    const int offset = start % 8;
     unsigned char *buff = (unsigned char *) self->ob_item;
-    unsigned int x;
-    unsigned char mask0, mask1 = 0;
+    unsigned int mask = place_bits(IS_BE(self), start, m, (1U << m) - 1);
 
     assert(self->readonly == 0);
-    assert(m >= 1 && offset + m <= 16);
-    assert(0 <= start && start <= self->nbits - m);
-
-    x = (1U << m) - 1;
-    if (IS_BE(self)) {          /* big-endian */
-        x <<= 16 - offset - m;
-        mask0 = (unsigned char) (x >> 8);
-        if (offset + m > 8)
-            mask1 = (unsigned char) x;
-    }
-    else {                      /* little-endian */
-        x <<= offset;
-        mask0 = (unsigned char) x;
-        if (offset + m > 8)
-            mask1 = (unsigned char) (x >> 8);
-    }
+    assert(start <= self->nbits - m);
 
     if (vi) {
-        buff[byte] |= mask0;
-        if (mask1)
-            buff[byte + 1] |= mask1;
+        buff[byte] |= (unsigned char) mask;
+        mask >>= 8;
+        if (mask)
+            buff[byte + 1] |= (unsigned char) mask;
     }
     else {
-        buff[byte] &= ~mask0;
-        if (mask1)
-            buff[byte + 1] &= ~mask1;
+        buff[byte] &= ~(unsigned char) mask;
+        mask >>= 8;
+        if (mask)
+            buff[byte + 1] &= ~(unsigned char) mask;
     }
 }
 

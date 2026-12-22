@@ -136,6 +136,24 @@ getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
     return x;
 }
 
+/* Place the low m bits of x for bytes containing bit position start.
+   The low result byte applies to the first buffer byte, the next byte to
+   the following buffer byte. */
+static inline unsigned int
+place_bits(int be, Py_ssize_t start, int m, unsigned int x)
+{
+    const int offset = start % 8;
+
+    assert(start >= 0 && m >= 1 && offset + m <= 16);
+    assert(x < (1U << m));
+
+    if (be) {
+        x <<= 16 - offset - m;
+        return (x >> 8) | ((x & 0xff) << 8);
+    }
+    return x << offset;
+}
+
 /* Return last byte in buffer with pad bits zeroed out.
    If the length of the bitarray is a multiple of 8 (which includes an empty
    bitarray), 0 is returned. */

@@ -1019,23 +1019,12 @@ static void
 or_bits(unsigned char *buff, int be, Py_ssize_t start, int m, unsigned int x)
 {
     const Py_ssize_t byte = start / 8;
-    const int offset = start % 8;
+    unsigned int bits = place_bits(be, start, m, x);
 
-    assert(m >= 1 && offset + m <= 16 && start >= 0);
-    assert(x < (1 << m));
-
-    if (be) {                   /* big-endian */
-        x <<= 16 - offset - m;
-        buff[byte] |= (unsigned char) (x >> 8);
-        if (offset + m > 8)
-            buff[byte + 1] |= (unsigned char) x;
-    }
-    else {                      /* little-endian */
-        x <<= offset;
-        buff[byte] |= (unsigned char) x;
-        if (offset + m > 8)
-            buff[byte + 1] |= (unsigned char) (x >> 8);
-    }
+    buff[byte] |= (unsigned char) bits;
+    bits >>= 8;
+    if (bits)
+        buff[byte + 1] |= (unsigned char) bits;
 }
 
 /* translate ASCII digits (with base length m) into bitarray buffer */
