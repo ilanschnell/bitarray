@@ -954,7 +954,7 @@ ba2base_lock_held(bitarrayobject *a, int m, Py_ssize_t group, const char *sep)
             memcpy(str + j, sep, nsep);
             j += nsep;
         }
-        str[j++] = alphabet[getbits(buff, be, i * m, m)];
+        str[j++] = alphabet[get_bits(buff, be, i * m, m)];
     }
     assert(j == (size_t) strsize);
     str[strsize] = 0;  /* terminate string */
@@ -2764,7 +2764,7 @@ mod_setup_table(PyObject *module, PyObject *obj)
 }
 
 static PyObject *
-mod_getbits(PyObject *module, PyObject *args)
+mod_get_bits(PyObject *module, PyObject *args)
 {
     bitarrayobject *a;
     Py_ssize_t start;
@@ -2776,7 +2776,7 @@ mod_getbits(PyObject *module, PyObject *args)
 
     Py_BEGIN_CRITICAL_SECTION(a);
     assert(0 <= start && 1 <= m && m <= a->nbits - start);
-    res = getbits((unsigned char *) a->ob_item, IS_BE(a), start, m);
+    res = get_bits((unsigned char *) a->ob_item, IS_BE(a), start, m);
     Py_END_CRITICAL_SECTION();
     return PyLong_FromLong(res);
 }
@@ -2967,7 +2967,7 @@ static PyMethodDef module_functions[] = {
 #ifndef NDEBUG
     /* functions exposed in debug mode for testing */
     {"_setup_table",   (PyCFunction) mod_setup_table,   METH_O,       0},
-    {"_getbits",       (PyCFunction) mod_getbits,       METH_VARARGS, 0},
+    {"_get_bits",      (PyCFunction) mod_get_bits,      METH_VARARGS, 0},
     {"_zlw",           (PyCFunction) mod_zlw,           METH_O,       0},
     {"_aligned_words", (PyCFunction) mod_aligned_words, METH_VARARGS, 0},
     {"_adjust_slice",  (PyCFunction) mod_adjust_slice,  METH_VARARGS, 0},

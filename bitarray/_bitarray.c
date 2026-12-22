@@ -655,7 +655,7 @@ count_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
         cnt += count_span(self, 8 * cb, b);
     }
     else if (n > 0) {                     /* (bit-) range(a, b) */
-        cnt = popcnt_64(getbits((unsigned char *) buff, IS_BE(self), a, n));
+        cnt = popcnt_64(get_bits((unsigned char *) buff, IS_BE(self), a, n));
     }
     return cnt;
 }
@@ -953,8 +953,8 @@ complete_match(bitarrayobject *self, Py_ssize_t pos,
     for (; i + 8 <= n; i += 8) {
         unsigned int x, y;
 
-        x = getbits(self_buff, self_be, pos + i, 8);
-        y = getbits(sub_buff, sub_be, i, 8);
+        x = get_bits(self_buff, self_be, pos + i, 8);
+        y = get_bits(sub_buff, sub_be, i, 8);
         if (self_be != sub_be)
             y = (unsigned char) reverse_trans[y];
 

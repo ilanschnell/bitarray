@@ -14,7 +14,7 @@ from bitarray.test_bitarray import (Util, urandom_2, ENDIANS, PTRSIZE,
 
 from bitarray._bitarray import _findstate               # _bitarray.c
 from bitarray._util import (
-    _setup_table, _getbits, _zlw, _aligned_words,       # bitarray.h
+    _setup_table, _get_bits, _zlw, _aligned_words,      # bitarray.h
     _adjust_slice,
     _cfw, _d2i, _read_n, _write_n, _sc_rts, _SEGSIZE,   # _util.c
 )
@@ -190,7 +190,7 @@ class GetBits_Tests(unittest.TestCase, Util):
                 ("1001 0010 0100 1111", "big", 0, 16, 0x924f),
         ]:
             a = bitarray(s, endian)
-            self.assertEqual(_getbits(a, start, m), expected)
+            self.assertEqual(_get_bits(a, start, m), expected)
 
     def test_random(self):
         for endian in ENDIANS:
@@ -198,7 +198,7 @@ class GetBits_Tests(unittest.TestCase, Util):
             a = urandom_2(n, endian)
             for start in range(n):
                 for m in range(1, min(16 - start % 8, n - start) + 1):
-                    self.assertEqual(_getbits(a, start, m),
+                    self.assertEqual(_get_bits(a, start, m),
                                      ba2int(a[start : start + m]))
 
 

@@ -112,7 +112,7 @@ static const char ones_table[2][8] = {
 /* Return the integer represented by m bits starting at start.
    The bits may span two bytes and are interpreted using bit-endianness be. */
 static inline unsigned int
-getbits(const unsigned char *buff, int be, Py_ssize_t start, int m)
+get_bits(const unsigned char *buff, int be, Py_ssize_t start, int m)
 {
     const Py_ssize_t byte = start / 8;
     const int offset = start % 8;
