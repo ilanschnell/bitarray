@@ -205,17 +205,18 @@ class GetBits_Tests(unittest.TestCase, Util):
 class PlaceBits_Tests(unittest.TestCase, Util):
 
     def test_examples(self):
-        for be, start, m, x, expected in [
-                (0, 0, 5, 0x16, 0x16),
-                (0, 3, 5, 0x16, 0x16 << 3),
-                (1, 0, 5, 0x16, 0x16 << 3),
-                (1, 3, 5, 0x16, 0x16),
-                (0, 4, 8, 0xeb, 0xeb0),
-                (0, 4, 12, 0xbac, 0xbac0),
-                (0, 24, 8, 0xca, 0xca),
-                (1, 4, 8, 0xeb, 0xb00e),
+        for endian, start, m, x, expected in [
+                ("little", 0, 5, 0x16, 0x16),
+                ("little", 3, 5, 0x16, 0x16 << 3),
+                ("big",    0, 5, 0x16, 0x16 << 3),
+                ("big",    3, 5, 0x16, 0x16),
+                ("little", 4, 8, 0xeb, 0xeb0),
+                ("little", 4, 12, 0xbac, 0xbac0),
+                ("little", 24, 8, 0xca, 0xca),
+                ("big",    4, 8, 0xeb, 0xb00e),
         ]:
-            self.assertEqual(_place_bits(be, start, m, x), expected)
+            self.assertEqual(_place_bits(endian == "big", start, m, x),
+                             expected)
 
 
 class ZLW_Tests(unittest.TestCase, Util):
