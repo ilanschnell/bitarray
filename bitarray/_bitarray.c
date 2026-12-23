@@ -530,31 +530,6 @@ invert_range(bitarrayobject *self,
     }
 }
 
-/* set self[start:start + m] = vi; range may span two bytes. */
-static void
-set_bits(bitarrayobject *self, Py_ssize_t start, int m, int vi)
-{
-    const Py_ssize_t byte = start / 8;
-    unsigned char *buff = (unsigned char *) self->ob_item;
-    unsigned int mask = place_bits(IS_BE(self), start, m, (1U << m) - 1);
-
-    assert(self->readonly == 0);
-    assert(start <= self->nbits - m);
-
-    if (vi) {
-        buff[byte] |= (unsigned char) mask;
-        mask >>= 8;
-        if (mask)
-            buff[byte + 1] |= (unsigned char) mask;
-    }
-    else {
-        buff[byte] &= ~(unsigned char) mask;
-        mask >>= 8;
-        if (mask)
-            buff[byte + 1] &= ~(unsigned char) mask;
-    }
-}
-
 /* set bits self[a:b] to vi */
 static void
 set_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b, int vi)
@@ -576,7 +551,22 @@ set_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b, int vi)
         set_span(self, 8 * cb, b, vi);
     }
     else if (n > 0) {                    /* (bit-) range(a, b) */
-        set_bits(self, a, (int) n, vi);
+        const Py_ssize_t byte = a / 8;
+        unsigned char *buff = (unsigned char *) self->ob_item;
+        unsigned int mask = place_bits(IS_BE(self), a, n, (1U << n) - 1);
+
+        if (vi) {
+            buff[byte] |= (unsigned char) mask;
+            mask >>= 8;
+            if (mask)
+                buff[byte + 1] |= (unsigned char) mask;
+        }
+        else {
+            buff[byte] &= ~(unsigned char) mask;
+            mask >>= 8;
+            if (mask)
+                buff[byte + 1] &= ~(unsigned char) mask;
+        }
     }
 }
 
