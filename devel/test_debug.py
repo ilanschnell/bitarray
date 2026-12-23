@@ -14,8 +14,8 @@ from bitarray.test_bitarray import (Util, urandom_2, ENDIANS, PTRSIZE,
 
 from bitarray._bitarray import _findstate               # _bitarray.c
 from bitarray._util import (
-    _setup_table, _get_bits, _zlw, _aligned_words,      # bitarray.h
-    _adjust_slice,
+    _setup_table, _get_bits, _place_bits, _zlw,         # bitarray.h
+    _aligned_words, _adjust_slice,
     _cfw, _d2i, _read_n, _write_n, _sc_rts, _SEGSIZE,   # _util.c
 )
 SEGBITS = 8 * _SEGSIZE
@@ -200,6 +200,22 @@ class GetBits_Tests(unittest.TestCase, Util):
                 for m in range(1, min(16 - start % 8, n - start) + 1):
                     self.assertEqual(_get_bits(a, start, m),
                                      ba2int(a[start : start + m]))
+
+
+class PlaceBits_Tests(unittest.TestCase, Util):
+
+    def test_examples(self):
+        for be, start, m, x, expected in [
+                (0, 0, 5, 0x16, 0x16),
+                (0, 3, 5, 0x16, 0x16 << 3),
+                (1, 0, 5, 0x16, 0x16 << 3),
+                (1, 3, 5, 0x16, 0x16),
+                (0, 4, 8, 0xeb, 0xeb0),
+                (0, 4, 12, 0xbac, 0xbac0),
+                (0, 24, 8, 0xca, 0xca),
+                (1, 4, 8, 0xeb, 0xb00e),
+        ]:
+            self.assertEqual(_place_bits(be, start, m, x), expected)
 
 
 class ZLW_Tests(unittest.TestCase, Util):

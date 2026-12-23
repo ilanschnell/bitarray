@@ -140,14 +140,14 @@ get_bits(const unsigned char *buff, int be, Py_ssize_t start, int m)
    The low result byte applies to the first buffer byte, the next byte to
    the following buffer byte. */
 static inline unsigned int
-place_bits(int be, Py_ssize_t start, int m, unsigned int x)
+place_bits(int big_endian, Py_ssize_t start, int m, unsigned int x)
 {
     const int offset = start % 8;
 
     assert(start >= 0 && m >= 1 && offset + m <= 16);
     assert(x < (1U << m));
 
-    if (be) {
+    if (big_endian) {
         x <<= 16 - offset - m;
         return (x >> 8) | ((x & 0xff) << 8);
     }

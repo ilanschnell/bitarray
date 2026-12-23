@@ -1032,8 +1032,8 @@ static int
 base2ba_lock_held(bitarrayobject *a, int m, Py_buffer asciistr)
 {
     const char *str = asciistr.buf;
+    const int big_endian = IS_BE(a);
     unsigned char *buff = (unsigned char *) a->ob_item;
-    const int be = IS_BE(a);
     Py_ssize_t i = 0, j;
 
     assert(a->nbits == asciistr.len * m && 1 <= m && m <= 6);
@@ -1050,7 +1050,7 @@ base2ba_lock_held(bitarrayobject *a, int m, Py_buffer asciistr)
             return -1;
         }
         assert(x < (1 << m));
-        or_bits(buff, be, i, m, x);
+        or_bits(buff, big_endian, i, m, x);
         i += m;
     }
     assert(i <= a->nbits);
@@ -2781,6 +2781,20 @@ mod_get_bits(PyObject *module, PyObject *args)
     return PyLong_FromLong(res);
 }
 
+static PyObject *
+mod_place_bits(PyObject *module, PyObject *args)
+{
+    Py_ssize_t start;
+    int be, m, res;
+    unsigned int x;
+
+    if (!PyArg_ParseTuple(args, "iniI", &be, &start, &m, &x))
+        return NULL;
+
+    res = place_bits(be, start, m, x);
+    return PyLong_FromLong(res);
+}
+
 /* Return zlw(a) as a new bitarray, rather than an int object.
    This makes testing easier, because the int result would depend
    on the machine byteorder. */
@@ -2968,6 +2982,7 @@ static PyMethodDef module_functions[] = {
     /* functions exposed in debug mode for testing */
     {"_setup_table",   (PyCFunction) mod_setup_table,   METH_O,       0},
     {"_get_bits",      (PyCFunction) mod_get_bits,      METH_VARARGS, 0},
+    {"_place_bits",    (PyCFunction) mod_place_bits,    METH_VARARGS, 0},
     {"_zlw",           (PyCFunction) mod_zlw,           METH_O,       0},
     {"_aligned_words", (PyCFunction) mod_aligned_words, METH_VARARGS, 0},
     {"_adjust_slice",  (PyCFunction) mod_adjust_slice,  METH_VARARGS, 0},
