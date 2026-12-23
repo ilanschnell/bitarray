@@ -461,23 +461,6 @@ invert_index(bitarrayobject *self, Py_ssize_t i)
     return 0;
 }
 
-/* invert self[start : start + m]; range may span two bytes. */
-static void
-invert_bits(bitarrayobject *self, Py_ssize_t start, int m)
-{
-    const Py_ssize_t byte = start / 8;
-    unsigned char *buff = (unsigned char *) self->ob_item;
-    unsigned int mask = place_bits(IS_BE(self), start, m, (1U << m) - 1);
-
-    assert(self->readonly == 0);
-    assert(start <= self->nbits - m);
-
-    buff[byte] ^= (unsigned char) mask;
-    mask >>= 8;
-    if (mask)
-        buff[byte + 1] ^= (unsigned char) mask;
-}
-
 /* invert bits self[a:b] in-place */
 static void
 invert_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
@@ -514,7 +497,14 @@ invert_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
         invert_span(self, 8 * cb, b);
     }
     else if (n > 0) {                         /* (bit-) range(a, b) */
-        invert_bits(self, a, (int) n);
+        const Py_ssize_t byte = a / 8;
+        unsigned char *buff = (unsigned char *) self->ob_item;
+        unsigned int mask = place_bits(IS_BE(self), a, n, (1U << n) - 1);
+
+        buff[byte] ^= (unsigned char) mask;
+        mask >>= 8;
+        if (mask)
+            buff[byte + 1] ^= (unsigned char) mask;
     }
 }
 
