@@ -215,8 +215,7 @@ class PlaceBits_Tests(unittest.TestCase, Util):
                 ("little", 24, 8, 0xca, 0xca),
                 ("big",    4, 8, 0xeb, 0xb00e),
         ]:
-            self.assertEqual(_place_bits(endian == "big", start, m, x),
-                             expected)
+            self.assertEqual(_place_bits(endian, start, m, x), expected)
 
     def test_random(self):
         for _ in range(1_000):
@@ -224,13 +223,13 @@ class PlaceBits_Tests(unittest.TestCase, Util):
             start = randrange(8)
             m = randint(1, 16 - start)
             x = getrandbits(m)
-            y = _place_bits(endian == "big", start, m, x)
+            y = _place_bits(endian, start, m, x)
             if endian == "little":
-                self.assertEqual(y, x << start)
+                z = x << start
             else:
                 z = x << (16 - start - m)
                 z = (z >> 8) | ((z & 0xff) << 8)  # swap bytes
-                self.assertEqual(y, z)
+            self.assertEqual(y, z)
             a = bitarray(y.to_bytes(2, "little"), endian=endian)
             self.assertEqual(_get_bits(a, start, m), x)
 

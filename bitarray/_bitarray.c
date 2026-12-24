@@ -5319,25 +5319,6 @@ static PyMethodDef bitarray_methods[] = {
 
 /* ------------------------ bitarray initialization -------------------- */
 
-/* Given string 'str', return an integer representing the bit-endianness.
-   If the string is invalid, set exception and return -1. */
-static int
-endian_from_string(const char *str)
-{
-    if (str == NULL)
-        return ENDIAN_DEFAULT;
-
-    if (strcmp(str, "little") == 0)
-        return ENDIAN_LITTLE;
-
-    if (strcmp(str, "big") == 0)
-        return ENDIAN_BIG;
-
-    PyErr_Format(PyExc_ValueError, "bit-endianness must be either "
-                 "'little' or 'big', not '%s'", str);
-    return -1;
-}
-
 /* create a new bitarray object whose buffer is imported from another object
    which exposes the buffer protocol */
 static PyObject *

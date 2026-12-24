@@ -2785,13 +2785,15 @@ static PyObject *
 mod_place_bits(PyObject *module, PyObject *args)
 {
     Py_ssize_t start;
-    int be, m, res;
+    char *endian_str;
+    int endian, m, res;
     unsigned int x;
 
-    if (!PyArg_ParseTuple(args, "iniI", &be, &start, &m, &x))
+    if (!PyArg_ParseTuple(args, "sniI", &endian_str, &start, &m, &x))
         return NULL;
-
-    res = place_bits(be, start, m, x);
+    if ((endian = endian_from_string(endian_str)) < 0)
+        return NULL;
+    res = place_bits(endian == ENDIAN_BIG, start, m, x);
     return PyLong_FromLong(res);
 }
 

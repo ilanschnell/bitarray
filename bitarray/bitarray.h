@@ -109,6 +109,25 @@ static const char ones_table[2][8] = {
     {0x00, 0x80, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc, 0xfe},  /* big endian */
 };
 
+/* Given string 'str', return an integer representing the bit-endianness.
+   If the string is invalid, set exception and return -1. */
+static inline int
+endian_from_string(const char *str)
+{
+    if (str == NULL)
+        return ENDIAN_DEFAULT;
+
+    if (strcmp(str, "little") == 0)
+        return ENDIAN_LITTLE;
+
+    if (strcmp(str, "big") == 0)
+        return ENDIAN_BIG;
+
+    PyErr_Format(PyExc_ValueError, "bit-endianness must be either "
+                 "'little' or 'big', not '%s'", str);
+    return -1;
+}
+
 /* Return the integer represented by m bits starting at start.
    The bits may span two bytes and are interpreted using bit-endianness be. */
 static inline unsigned int
