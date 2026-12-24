@@ -1,6 +1,7 @@
 20XX-XX-XX  3.13.1:
 -------------------
   * optimize `base2ba()`, `ba2base()` and `hex2ba()`
+  * further optimize `.pack()`
   * improve performance when extending bitarrays from Unicode strings
     containing 0 and 1
   * improve performance when matching long sub-bitarrays

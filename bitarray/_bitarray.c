@@ -1247,8 +1247,7 @@ extend_sequence(bitarrayobject *self, PyObject *sequence)
 /* Store the first nbytes of a bit-endian word at the 64-bit-aligned
    bit position start. */
 static void
-store_word(bitarrayobject *self, Py_ssize_t start, uint64_t word,
-           Py_ssize_t nbytes)
+store_word(bitarrayobject *self, Py_ssize_t start, uint64_t word, int nbytes)
 {
     assert(start % 64 == 0);
     assert(0 < nbytes && nbytes <= 8);
@@ -1310,7 +1309,7 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
     }
 
     if (k && i > nbits)  /* flush partial word when bits were appended */
-        store_word(self, i - k, c, (k + 7) / 8);
+        store_word(self, i - k, c, BYTES(k));
 
     return resize(self, i);  /* in case we ignored characters */
 }
@@ -2546,38 +2545,37 @@ using the specified mapping.");
 static int
 pack_lock_held(bitarrayobject *self, Py_buffer view)
 {
-    const char *table = bitmask_table[IS_BE(self)];
+    const int big_endian = IS_BE(self);
     const char *src = view.buf;
     const Py_ssize_t nbits = self->nbits;
-    Py_ssize_t i = 0;
+    uint64_t c;          /* bit accumulator */
+    int k = nbits % 64;  /* number of bits in current output word */
+    Py_ssize_t i;
 
     if (view.len > PY_SSIZE_T_MAX - nbits) {
         PyErr_Format(PyExc_OverflowError, "cannot extend bitarray of length "
                      "%zd with %zd bits", nbits, view.len);
         return -1;
     }
+
+    /* preserve existing bits in an initial partial word */
+    c = zlw(self);
+    if (big_endian != PY_BIG_ENDIAN)
+        c = swap_uint64_bytes(c);
+
     if (resize(self, nbits + view.len) < 0)
         return -1;
 
-    /* Reach first byte boundary in destination. */
-    for (; i < view.len && (nbits + i) % 8; i++)
-        setbit(self, nbits + i, src[i]);
-
-    /* Pack groups of eight input bytes directly into complete bytes. */
-    for (; i <= view.len - 8; i += 8) {
-        char c = 0;
-        int k;
-
-        for (k = 0; k < 8; k++) {
-            if (src[i + k])
-                c |= table[k];
+    for (i = 0; i < view.len; i++) {
+        c |= ((uint64_t) (src[i] != 0)) << (big_endian ? 63 - k : k);
+        if (++k == 64) {  /* write complete word and reset */
+            store_word(self, nbits + i + 1 - 64, c, 8);
+            c = k = 0;
         }
-        self->ob_item[(nbits + i) / 8] = c;
     }
 
-    /* Pack the remaining input bytes individually. */
-    for (; i < view.len; i++)
-        setbit(self, nbits + i, src[i]);
+    if (k && view.len)  /* flush partial word when bits were appended */
+        store_word(self, nbits + view.len - k, c, BYTES(k));
 
     return 0;
 }
