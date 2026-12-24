@@ -218,6 +218,16 @@ class PlaceBits_Tests(unittest.TestCase, Util):
             self.assertEqual(_place_bits(endian == "big", start, m, x),
                              expected)
 
+    def test_random(self):
+        for _ in range(1_000):
+            endian = choice(ENDIANS)
+            start = randrange(8)
+            m = randint(1, 16 - start)
+            x = getrandbits(m)
+            y = _place_bits(endian == "big", start, m, x)
+            a = bitarray(y.to_bytes(2, "little"), endian=endian)
+            self.assertEqual(_get_bits(a, start, m), x)
+
 
 class ZLW_Tests(unittest.TestCase, Util):
 
