@@ -225,6 +225,12 @@ class PlaceBits_Tests(unittest.TestCase, Util):
             m = randint(1, 16 - start)
             x = getrandbits(m)
             y = _place_bits(endian == "big", start, m, x)
+            if endian == "little":
+                self.assertEqual(y, x << start)
+            else:
+                z = x << (16 - start - m)
+                z = (z >> 8) | ((z & 0xff) << 8)  # swap bytes
+                self.assertEqual(y, z)
             a = bitarray(y.to_bytes(2, "little"), endian=endian)
             self.assertEqual(_get_bits(a, start, m), x)
 
