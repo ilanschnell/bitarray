@@ -3290,14 +3290,17 @@ class PackTests(unittest.TestCase, Util):
         self.check_obj(a)
 
     def test_pack_alignment(self):
-        data = 5 * bytes.fromhex("00 01 02 7f 80 ff")
-        packed = ''.join('1' if x else '0' for x in data)
-
-        for endian in ENDIANS:
-            for n in range(10):
-                a = ones(n, endian)
+        for m in range(80):
+            data = bytes([0 if getrandbits(1) else randint(1, 255)
+                          for _ in range(m)])
+            c = bitarray()
+            c.pack(data)
+            for _ in range(10):
+                n = randrange(80)
+                a = urandom_2(n)
+                b = a.copy()
                 a.pack(data)
-                self.assertEqual(a.to01(), n * '1' + packed)
+                self.assertEqual(a, b + c)
                 self.check_obj(a)
 
     def test_pack_errors(self):
