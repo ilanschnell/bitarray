@@ -1193,25 +1193,22 @@ extend_iter(bitarrayobject *self, PyObject *iter)
         if (self->nbits == PY_SSIZE_T_MAX) {
             PyErr_Format(PyExc_OverflowError, "cannot append to bitarray of "
                          "length %zd", self->nbits);
-            Py_DECREF(item);
-            resize(self, nbits);
-            return -1;
+            goto error;
         }
 #endif
         if (resize(self, self->nbits + 1) < 0 ||
             set_item(self, self->nbits - 1, item) < 0)
-        {
-            Py_DECREF(item);
-            /* ignore resize() return value as we fail anyhow */
-            resize(self, nbits);
-            return -1;
-        }
+            goto error;
         Py_DECREF(item);
     }
     if (PyErr_Occurred())
         return -1;
 
     return 0;
+ error:
+    Py_DECREF(item);
+    resize(self, nbits);
+    return -1;
 }
 
 static int
