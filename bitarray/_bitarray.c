@@ -1265,7 +1265,7 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
     const Py_ssize_t nbits = self->nbits;
     const Py_ssize_t length = PyUnicode_GET_LENGTH(unicode);
     Py_ssize_t i = nbits, j;  /* i is the current write index in self */
-    uint64_t c;          /* bit accumulator */
+    uint64_t w;          /* bit accumulator */
     int k = nbits % 64;  /* number of bits in current output word */
 
     if (length > PY_SSIZE_T_MAX - nbits) {
@@ -1275,9 +1275,9 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
     }
 
     /* preserve existing bits in an initial partial word */
-    c = zlw(self);
+    w = zlw(self);
     if (big_endian != PY_BIG_ENDIAN)
-        c = swap_uint64_bytes(c);
+        w = swap_uint64_bytes(w);
 
     if (resize(self, nbits + length) < 0)
         return -1;
@@ -1289,11 +1289,11 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
         case '0':
         case '1':
             /* Shift the value 0 or 1 into its position in the word. */
-            c |= ((uint64_t) (ch == '1')) << (big_endian ? 63 - k : k);
+            w |= ((uint64_t) (ch == '1')) << (big_endian ? 63 - k : k);
             i++;
             if (++k == 64) {  /* write complete word and reset */
-                store_word(self, i - 64, c, 8);
-                c = k = 0;
+                store_word(self, i - 64, w, 8);
+                w = k = 0;
             }
             continue;
         case '_':
@@ -1309,7 +1309,7 @@ extend_unicode01(bitarrayobject *self, PyObject *unicode)
     }
 
     if (k && i > nbits)  /* flush partial word when bits were appended */
-        store_word(self, i - k, c, BYTES(k));
+        store_word(self, i - k, w, BYTES(k));
 
     return resize(self, i);  /* in case we ignored characters */
 }
@@ -2548,7 +2548,7 @@ pack_lock_held(bitarrayobject *self, Py_buffer view)
     const int big_endian = IS_BE(self);
     const char *src = view.buf;
     const Py_ssize_t nbits = self->nbits;
-    uint64_t c;          /* bit accumulator */
+    uint64_t w;          /* bit accumulator */
     int k = nbits % 64;  /* number of bits in current output word */
     Py_ssize_t i;
 
@@ -2559,23 +2559,23 @@ pack_lock_held(bitarrayobject *self, Py_buffer view)
     }
 
     /* preserve existing bits in an initial partial word */
-    c = zlw(self);
+    w = zlw(self);
     if (big_endian != PY_BIG_ENDIAN)
-        c = swap_uint64_bytes(c);
+        w = swap_uint64_bytes(w);
 
     if (resize(self, nbits + view.len) < 0)
         return -1;
 
     for (i = 0; i < view.len; i++) {
-        c |= ((uint64_t) (src[i] != 0)) << (big_endian ? 63 - k : k);
+        w |= ((uint64_t) (src[i] != 0)) << (big_endian ? 63 - k : k);
         if (++k == 64) {  /* write complete word and reset */
-            store_word(self, nbits + i + 1 - 64, c, 8);
-            c = k = 0;
+            store_word(self, nbits + i + 1 - 64, w, 8);
+            w = k = 0;
         }
     }
 
     if (k && view.len)  /* flush partial word when bits were appended */
-        store_word(self, nbits + view.len - k, c, BYTES(k));
+        store_word(self, nbits + view.len - k, w, BYTES(k));
 
     return 0;
 }
