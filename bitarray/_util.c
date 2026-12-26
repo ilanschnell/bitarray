@@ -1379,8 +1379,9 @@ set_span_1(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
         set_span_1(self, 8 * cb, b);
     }
     else if (n > 0) {                    /* (bit-) range(a, b) */
-        or_bits((unsigned char *) self->ob_item, IS_BE(self),
-                a, n, (1U << n) - 1);
+        const unsigned int x = (1U << n) - 1;
+
+        or_bits((unsigned char *) self->ob_item, IS_BE(self), a, n, x);
     }
 }
 

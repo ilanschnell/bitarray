@@ -931,12 +931,11 @@ complete_match(bitarrayobject *self, Py_ssize_t pos,
     }
 
     for (; i + 8 <= n; i += 8) {
-        unsigned int x, y;
+        unsigned char x = get_bits(self_buff, self_be, pos + i, 8);
+        unsigned char y = get_bits(sub_buff, sub_be, i, 8);
 
-        x = get_bits(self_buff, self_be, pos + i, 8);
-        y = get_bits(sub_buff, sub_be, i, 8);
         if (self_be != sub_be)
-            y = (unsigned char) reverse_trans[y];
+            y = reverse_trans[y];
 
         if (x != y)
             return 0;
