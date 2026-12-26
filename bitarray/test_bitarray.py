@@ -992,25 +992,25 @@ class SetSliceTests(unittest.TestCase, Util):
         a = B('11111111')
         a[::2] = False
         self.assertEqual(a, B('01010101'))
-        a[4::] = True #                   ^^^^
+        a[4::] = True #            ^^^^
         self.assertEqual(a, B('01011111'))
-        a[-2:] = False #                    ^^
+        a[-2:] = False #             ^^
         self.assertEqual(a, B('01011100'))
-        a[:2:] = True #               ^^
+        a[:2:] = True #        ^^
         self.assertEqual(a, B('11011100'))
-        a[:] = True #                 ^^^^^^^^
+        a[:] = True #          ^^^^^^^^
         self.assertEqual(a, B('11111111'))
-        a[2:5] = False #                ^^^
+        a[2:5] = False #         ^^^
         self.assertEqual(a, B('11000111'))
-        a[1::3] = False #              ^  ^  ^
+        a[1::3] = False #       ^  ^  ^
         self.assertEqual(a, B('10000110'))
-        a[1:6:2] = True #              ^ ^ ^
+        a[1:6:2] = True #       ^ ^ ^
         self.assertEqual(a, B('11010110'))
         a[3:3] = False # zero slicelength
         self.assertEqual(a, B('11010110'))
-        a[:] = False #                ^^^^^^^^
+        a[:] = False #         ^^^^^^^^
         self.assertEqual(a, B('00000000'))
-        a[-2:2:-1] = 1 #                 ^^^^
+        a[-2:2:-1] = 1 #          ^^^^
         self.assertEqual(a, B('00011110'))
 
     def test_bool_step1(self):
@@ -1023,6 +1023,22 @@ class SetSliceTests(unittest.TestCase, Util):
             self.assertEqual(a.count(1), stop - start)
             b = bitarray(n)
             b[range(start, stop)] = 1
+            self.assertEqual(a, b)
+
+    def test_bool_small_step(self):
+        for _ in range(1000):
+            n = randrange(100)
+            start = randint(0, n)
+            stop = randint(start, n)
+            step = randint(1, 6)
+            s = (slice(start, stop, step) if getrandbits(1)
+                 else slice(stop, start, -step))
+            v = getrandbits(1)
+            a = urandom_2(n, choice(ENDIANS))
+            b = a.copy()
+            a[s] = v
+            for i in range(n)[s]:
+                b[i] = v
             self.assertEqual(a, b)
 
     def test_setslice_bool_random_slice(self):
