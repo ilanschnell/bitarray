@@ -232,6 +232,9 @@ class PlaceBits_Tests(unittest.TestCase, Util):
             self.assertEqual(y, z)
             a = bitarray(y.to_bytes(2, "little"), endian=endian)
             self.assertEqual(_get_bits(a, start, m), x)
+            a[:start] = urandom_2(start)
+            a[start + m:] = urandom_2(16 - start - m)
+            self.assertEqual(_get_bits(a, start, m), x)
 
 
 class ZLW_Tests(unittest.TestCase, Util):
