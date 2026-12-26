@@ -131,7 +131,7 @@ endian_from_string(const char *str)
 /* Return the integer represented by m bits starting at start.
    The bits may span two bytes and are interpreted using bit-endianness be. */
 static inline unsigned int
-get_bits(const unsigned char *buff, int be, Py_ssize_t start, int m)
+get_bits(const unsigned char *buff, int big_endian, Py_ssize_t start, int m)
 {
     const Py_ssize_t byte = start / 8;
     const int offset = start % 8;
@@ -140,7 +140,7 @@ get_bits(const unsigned char *buff, int be, Py_ssize_t start, int m)
     assert(m >= 1 && offset + m <= 16 && start >= 0);
 
     x = buff[byte];
-    if (be) {                   /* big-endian */
+    if (big_endian) {           /* big-endian */
         x <<= 8;
         if (offset + m > 8)
             x |= buff[byte + 1];
