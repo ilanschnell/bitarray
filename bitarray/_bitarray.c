@@ -1145,19 +1145,20 @@ unpack_byte(char *str, char c, const char *mask, int n, char zero, char one)
         str[k] = (c & mask[k]) ? one : zero;
 }
 
-/* Write one byte for each bit in self using the given byte values. */
+/* For each bit in self, write one byte to str using the given byte values. */
 static void
 unpack_bits(bitarrayobject *self, char *str, char zero, char one)
 {
     const char *mask = bitmask_table[IS_BE(self)];
+    const char *buff = self->ob_item;
     const Py_ssize_t nbits = self->nbits;
     Py_ssize_t i;
 
     for (i = 0; i < nbits / 8; i++, str += 8)
-        unpack_byte(str, self->ob_item[i], mask, 8, zero, one);
+        unpack_byte(str, buff[i], mask, 8, zero, one);
 
     if (nbits % 8)
-        unpack_byte(str, self->ob_item[i], mask, nbits % 8, zero, one);
+        unpack_byte(str, buff[i], mask, nbits % 8, zero, one);
 }
 
 static int
