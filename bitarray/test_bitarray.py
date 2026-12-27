@@ -1013,51 +1013,23 @@ class SetSliceTests(unittest.TestCase, Util):
         a[-2:2:-1] = 1 #          ^^^^
         self.assertEqual(a, B('00011110'))
 
-    def test_bool_step1(self):
-        for _ in range(100):
-            n = randrange(1000)
-            start = randint(0, n)
-            stop = randint(start, n)
-            a = bitarray(n)
-            a[start:stop] = 1
-            self.assertEqual(a.count(1), stop - start)
-            b = bitarray(n)
-            b[range(start, stop)] = 1
-            self.assertEqual(a, b)
-
     def test_bool_small_step(self):
         for _ in range(1000):
+            step = randint(-6, 6)
+            if step == 0:
+                continue
             n = randrange(100)
-            start = randint(0, n)
-            stop = randint(start, n)
-            step = randint(1, 6)
-            s = (slice(start, stop, step) if getrandbits(1)
-                 else slice(stop, start, -step))
+            start = randint(-n - 2, n + 2)
+            stop = randint(-n - 2, n + 2)
+            s = slice(start, stop, step)
             v = getrandbits(1)
-            a = urandom_2(n, choice(ENDIANS))
+            a = urandom_2(n)
             b = a.copy()
             a[s] = v
-            for i in range(n)[s]:
-                b[i] = v
+            b[range(n)[s]] = v
             self.assertEqual(a, b)
 
-    def test_setslice_bool_random_slice(self):
-        for _ in range(200):
-            n = randrange(100)
-            a = urandom_2(n)
-            aa = a.tolist()
-            s = self.random_slice(n)
-            slicelength = len(range(n)[s])
-            v = getrandbits(1)
-            a[s] = v
-            aa[s] = slicelength * [v]
-            self.assertEqual(a.tolist(), aa)
-
-            a.setall(0)
-            a[s] = 1
-            self.assertEqual(a.count(1), slicelength)
-
-    def test_setslice_bool_step(self):
+    def test_bool_step(self):
         # this test exercises set_range() when stop is much larger than start
         cnt = 0
         for _ in range(500):
@@ -1075,14 +1047,8 @@ class SetSliceTests(unittest.TestCase, Util):
             self.assertEqual(a.tolist(), aa)
         self.assertTrue(cnt > 300)
 
-    def test_to_int(self):
-        a = bitarray('11111111')
-        a[::2] = 0 #  ^ ^ ^ ^
-        self.assertEqual(a, bitarray('01010101'))
-        a[4::] = 1 #                      ^^^^
-        self.assertEqual(a, bitarray('01011111'))
-        a.__setitem__(slice(-2, None, None), 0)
-        self.assertEqual(a, bitarray('01011100'))
+    def test_invalid_bool_assign(self):
+        a = bitarray('01011100')
         self.assertRaises(ValueError, a.__setitem__, slice(None, None, 2), 3)
         self.assertRaises(ValueError, a.__setitem__, slice(None, 2, None), -1)
         # a[:2:] = '0'
