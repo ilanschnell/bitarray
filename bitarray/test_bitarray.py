@@ -1015,13 +1015,8 @@ class SetSliceTests(unittest.TestCase, Util):
 
     def test_bool_small_step(self):
         for _ in range(1000):
-            step = randint(-6, 6)
-            if step == 0:
-                continue
             n = randrange(100)
-            start = randint(-n - 2, n + 2)
-            stop = randint(-n - 2, n + 2)
-            s = slice(start, stop, step)
+            s = self.random_slice(n)
             v = getrandbits(1)
             a = urandom_2(n)
             b = a.copy()
