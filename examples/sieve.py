@@ -12,7 +12,7 @@ from bitarray import bitarray
 from bitarray.util import ones, count_n, sum_indices
 
 
-N = 100_000_000
+N = 1_000_000_000
 
 # Each bit a[i] corresponds to whether or not i is a prime
 a = ones(N)
@@ -32,14 +32,14 @@ print(list(a.search(1, 0, stop)))
 # There are 5,761,455 primes up to 100 million
 x = a.count()
 print('there are {:,d} primes up to {:,d}'.format(x, N))
-assert x == 5_761_455 or N != 100_000_000
+assert x == 50_847_534 or N != 1_000_000_000
 
 # The number of twin primes up to 100 million is 440,312
 # we need to add 1 as .count() only counts non-overlapping sub_bitarrays
 # and (3, 5) as well as (5, 7) are both twin primes
 x = a.count(bitarray('101')) + 1
 print('number of twin primes up to {:,d} is {:,d}'.format(N, x))
-assert x == 440_312 or N != 100_000_000
+assert x == 3_424_506 or N != 1_000_000_000
 
 # The 1 millionth prime number is 15,485,863
 m = 1_000_000
