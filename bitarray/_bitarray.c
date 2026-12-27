@@ -570,6 +570,49 @@ set_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b, int vi)
     }
 }
 
+/* Set the nonempty normalized slice self[start:stop:step] to vi for steps
+   2 through 4, updating all selected positions in each byte at once. */
+static void
+set_range_234(bitarrayobject *self,
+              Py_ssize_t start, Py_ssize_t stop, Py_ssize_t step, int vi)
+{
+    const int be = IS_BE(self);
+    const char *table = bitmask_table[be];
+    const Py_ssize_t byte_start = start / 8;
+    const Py_ssize_t byte_stop = (stop - 1) / 8;
+    const int advance = 8 % step;
+    char *buff = self->ob_item;
+    char masks[4] = {0};
+    int phase = (start % 8) % step, k;
+    Py_ssize_t byte;
+
+    assert(0 <= start && start < stop && stop <= self->nbits);
+    assert(2 <= step && step <= 4);
+
+    /* masks[r] contains the positions in a byte congruent to r. */
+    for (k = 0; k < 8; k++)
+        masks[k % step] |= table[k];
+
+    for (byte = byte_start; byte <= byte_stop; byte++) {
+        char mask = masks[phase];
+
+        if (byte == byte_start)
+            mask &= ~ones_table[be][start % 8];
+        if (byte == byte_stop && stop % 8)
+            mask &= ones_table[be][stop % 8];
+
+        if (vi)
+            buff[byte] |= mask;
+        else
+            buff[byte] &= ~mask;
+
+        phase -= advance;
+        if (phase < 0)
+            phase += step;
+        assert(0 <= phase && phase < step);
+    }
+}
+
 /* set bits self[start:stop:step] to vi */
 static void
 set_range(bitarrayobject *self,
@@ -579,8 +622,14 @@ set_range(bitarrayobject *self,
 
     adjust_slice(self->nbits, &start, &stop, &step);
 
+    if (start >= stop)
+        return;
+
     if (step == 1) {
         set_span(self, start, stop, vi);
+    }
+    else if (step <= 4) {
+        set_range_234(self, start, stop, step, vi);
     }
     else {
         const char *table = bitmask_table[IS_BE(self)];

@@ -6,6 +6,8 @@
     containing 0 and 1
   * improve performance when matching long sub-bitarrays
   * speed up `.count()` for frequently occurring sub-bitarrays
+  * optimize Boolean slice assignment with steps 2, 3, and 4 (as well as
+    their negatives)
 
 
 2026-12-18  3.13.0:
