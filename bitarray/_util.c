@@ -1570,12 +1570,11 @@ sc_rts(bitarrayobject *a)
 {
     const Py_ssize_t n_seg = NSEG(a);         /* total number of segments */
     const Py_ssize_t c_seg = a->nbits / (8 * SEGSIZE); /* complete segments */
-    char zeros[SEGSIZE];                      /* segment with only zeros */
+    const char zeros[SEGSIZE] = {0};          /* segment with only zeros */
     char *buff = a->ob_item;                  /* buffer in current segment */
     Py_ssize_t cnt = 0;                       /* current count */
     Py_ssize_t *res, m;
 
-    memset(zeros, 0x00, SEGSIZE);
     res = PyMem_New(Py_ssize_t, n_seg + 1);
     if (res == NULL) {
         PyErr_NoMemory();
