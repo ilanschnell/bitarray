@@ -143,17 +143,17 @@ def range_mask(lo, hi):
     return sum(1 << i for i in range(lo, hi + 1))
 
 
-def complete_match(a, pos, sub):
-    "Return whether sub matches a starting at pos."
-    for i in range(len(sub)):
+def complete_match(a, pos, sub, n):
+    "Return whether the first n bits of sub match a starting at pos."
+    for i in range(n):
         if a[pos + i] != sub[i]:
             if verbose:
-                print('  full comparison differs at bit %d: %d != %d' %
+                print('  remaining comparison differs at bit %d: %d != %d' %
                       (i, a[pos + i], sub[i]))
             return False
 
     if verbose:
-        print('  complete sub-bitarray matches')
+        print('  remaining prefix matches')
     return True
 
 
@@ -256,7 +256,7 @@ def find_sub_tables(a, sub, start=0, stop=None, right=False):
 
             # If astart is zero, the anchor is the complete sub-bitarray.
             # Otherwise the table has checked only its final eight bits.
-            if astart == 0 or complete_match(a, pos, sub):
+            if astart == 0 or complete_match(a, pos, sub, astart):
                 if verbose:
                     print('  -> match at position %d' % pos)
                 return pos
