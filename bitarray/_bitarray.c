@@ -829,7 +829,7 @@ find_bit(bitarrayobject *self, int vi, Py_ssize_t a, Py_ssize_t b, int right)
 
    find_sub_tables() scans these masks, translates each anchor match to the
    corresponding start position of sub, and, when the anchor is shorter than
-   sub, uses complete_match() to verify the candidate.
+   sub, uses match_prefix() to verify the candidate.
 */
 typedef struct {
     int abits;                  /* number of bits in anchor */
@@ -963,8 +963,8 @@ findstate_update(findstate **state, bitarrayobject *sub, int endian)
 
 /* Return whether the first n bits of sub match self starting at pos. */
 static int
-complete_match(bitarrayobject *self, Py_ssize_t pos,
-               bitarrayobject *sub, Py_ssize_t n)
+match_prefix(bitarrayobject *self, Py_ssize_t pos,
+             bitarrayobject *sub, Py_ssize_t n)
 {
     const unsigned char *self_buff = (unsigned char *) self->ob_item;
     const unsigned char *sub_buff = (unsigned char *) sub->ob_item;
@@ -1026,7 +1026,7 @@ find_sub_tables(bitarrayobject *self, bitarrayobject *sub, findstate *state,
             if (candidates & (1U << i)) {
                 Py_ssize_t pos = 8 * j + i - astart;
 
-                if (astart == 0 || complete_match(self, pos, sub, astart))
+                if (astart == 0 || match_prefix(self, pos, sub, astart))
                     return pos;
             }
         }
@@ -1046,7 +1046,7 @@ find_sub_scalar(bitarrayobject *self, bitarrayobject *sub,
 
     for (pos = step < 0 ? stop - 1 : start;
               start <= pos && pos < stop; pos += step) {
-        if (complete_match(self, pos, sub, sbits))
+        if (match_prefix(self, pos, sub, sbits))
             return pos;
     }
     return -1;
