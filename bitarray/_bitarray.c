@@ -444,10 +444,10 @@ repeat(bitarrayobject *self, Py_ssize_t m)
 }
 
 /* Apply vi to the nonempty normalized slice self[start:stop:step] for
-   steps 2 through 4: 0 clears, 1 sets, and 2 toggles selected bits. */
+   steps 2 through 4: 0 clears, 1 sets, and 2 invert selected bits. */
 static void
 apply_range_234(bitarrayobject *self,
-              Py_ssize_t start, Py_ssize_t stop, Py_ssize_t step, int vi)
+                Py_ssize_t start, Py_ssize_t stop, Py_ssize_t step, int vi)
 {
     const int be = IS_BE(self);
     const char *table = bitmask_table[be];
@@ -477,7 +477,7 @@ apply_range_234(bitarrayobject *self,
         switch (vi) {
         case 0: buff[byte] &= ~mask; break;  /* set masked bits to 0 */
         case 1: buff[byte] |= mask;  break;  /* set masked bits to 1 */
-        case 2: buff[byte] ^= mask;  break;  /* toggle masked bits */
+        case 2: buff[byte] ^= mask;  break;  /* invert masked bits */
         default: Py_UNREACHABLE();
         }
         phase -= advance;
