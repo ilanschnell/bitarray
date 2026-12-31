@@ -2644,6 +2644,13 @@ class IntegerizationTests(unittest.TestCase, Util):
             self.assertRaises(OverflowError, int2ba, -(1 << (n - 1)) - 1, n,
                               signed=1)
 
+    def test_int2ba_large_overflow(self):
+        # The value or a range bound may exceed Python's decimal digit limit.
+        n = 16_384
+        self.assertRaises(OverflowError, int2ba, 1 << n, 8)
+        self.assertRaises(OverflowError, int2ba, -1, n)
+        self.assertRaises(OverflowError, int2ba, 1 << (n - 1), n, signed=True)
+
     def test_int2ba_length(self):
         self.assertRaises(TypeError, int2ba, 0, 1.0)
         self.assertRaises(ValueError, int2ba, 0, 0)

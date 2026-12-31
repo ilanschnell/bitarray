@@ -514,13 +514,11 @@ and requires `length` to be provided.
             raise TypeError("signed requires argument 'length'")
         m = 1 << (length - 1)
         if not (-m <= i < m):
-            raise OverflowError("signed integer not in range(%d, %d), "
-                                "got %d" % (-m, m, i))
+            raise OverflowError("expected a signed %d-bit integer" % length)
         if i < 0:
             i += 1 << length
     elif length and i >> length:
-        raise OverflowError("unsigned integer not in range(0, %d), "
-                            "got %d" % (1 << length, i))
+        raise OverflowError("expected an unsigned %d-bit integer" % length)
 
     if length is None:
         length = max(1, i.bit_length())
