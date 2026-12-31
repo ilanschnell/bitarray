@@ -487,6 +487,44 @@ apply_range_234(bitarrayobject *self,
     }
 }
 
+/* Apply vi to a nonempty normalized slice with step > 1:
+   0 clears, 1 sets, and 2 inverts selected bits. */
+static void
+apply_range_step(bitarrayobject *self,
+                 Py_ssize_t start, Py_ssize_t stop, Py_ssize_t step, int vi)
+{
+    assert(step > 1);
+
+    if (start >= stop)
+        return;
+
+    if (step <= 4) {
+        apply_range_234(self, start, stop, step, vi);
+    }
+    else {
+        const char *table = bitmask_table[IS_BE(self)];
+        char *buff = self->ob_item;
+        Py_ssize_t i;
+
+        switch (vi) {
+        case 0:
+            for (i = start; i < stop; i += step)
+                buff[i >> 3] &= ~table[i & 7];
+            break;
+        case 1:
+            for (i = start; i < stop; i += step)
+                buff[i >> 3] |= table[i & 7];
+            break;
+        case 2:
+            for (i = start; i < stop; i += step)
+                buff[i >> 3] ^= table[i & 7];
+            break;
+        default:
+            Py_UNREACHABLE();
+        }
+    }
+}
+
 /* invert self[i] in-place */
 static int
 invert_index(bitarrayobject *self, Py_ssize_t i)
@@ -561,23 +599,10 @@ invert_range(bitarrayobject *self,
 
     adjust_slice(self->nbits, &start, &stop, &step);
 
-    if (start >= stop)
-        return;
-
-    if (step == 1) {
+    if (step == 1)
         invert_span(self, start, stop);
-    }
-    else if (step <= 4) {
-        apply_range_234(self, start, stop, step, 2);
-    }
-    else {
-        const char *table = bitmask_table[IS_BE(self)];
-        char *buff = self->ob_item;
-        Py_ssize_t i;
-
-        for (i = start; i < stop; i += step)
-            buff[i >> 3] ^= table[i & 7];
-    }
+    else
+        apply_range_step(self, start, stop, step, 2);
 }
 
 /* set bits self[a:b] to vi */
@@ -629,29 +654,10 @@ set_range(bitarrayobject *self,
 
     adjust_slice(self->nbits, &start, &stop, &step);
 
-    if (start >= stop)
-        return;
-
-    if (step == 1) {
+    if (step == 1)
         set_span(self, start, stop, vi);
-    }
-    else if (step <= 4) {
-        apply_range_234(self, start, stop, step, vi);
-    }
-    else {
-        const char *table = bitmask_table[IS_BE(self)];
-        char *buff = self->ob_item;
-        Py_ssize_t i;
-
-        if (vi) {
-            for (i = start; i < stop; i += step)
-                buff[i >> 3] |= table[i & 7];
-        }
-        else {
-            for (i = start; i < stop; i += step)
-                buff[i >> 3] &= ~table[i & 7];
-        }
-    }
+    else
+        apply_range_step(self, start, stop, step, vi);
 }
 
 /* Return number of 1 bits in self[a:b]; cannot fail. */
