@@ -525,6 +525,42 @@ apply_range_step(bitarrayobject *self,
     }
 }
 
+/* Apply vi to a short range self[a:a + n] where n < 8:
+   0 clears, 1 sets, and 2 inverts selected bits. */
+static void
+apply_short_range(bitarrayobject *self, Py_ssize_t a, int n, int vi)
+{
+    const Py_ssize_t byte = a / 8;
+    unsigned char *buff = (unsigned char *) self->ob_item;
+    unsigned int mask;
+
+    assert(0 < n && n < 8);
+
+    mask = place_bits(IS_BE(self), a, n, (1U << n) - 1);
+    switch (vi) {
+    case 0:
+        buff[byte] &= ~(unsigned char) mask;
+        mask >>= 8;
+        if (mask)
+            buff[byte + 1] &= ~(unsigned char) mask;
+        break;
+    case 1:
+        buff[byte] |= (unsigned char) mask;
+        mask >>= 8;
+        if (mask)
+            buff[byte + 1] |= (unsigned char) mask;
+        break;
+    case 2:
+        buff[byte] ^= (unsigned char) mask;
+        mask >>= 8;
+        if (mask)
+            buff[byte + 1] ^= (unsigned char) mask;
+        break;
+    default:
+        Py_UNREACHABLE();
+    }
+}
+
 /* invert self[i] in-place */
 static int
 invert_index(bitarrayobject *self, Py_ssize_t i)
@@ -579,14 +615,7 @@ invert_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b)
         invert_span(self, 8 * cb, b);
     }
     else if (n > 0) {                         /* (bit-) range(a, b) */
-        const Py_ssize_t byte = a / 8;
-        unsigned char *buff = (unsigned char *) self->ob_item;
-        unsigned int mask = place_bits(IS_BE(self), a, n, (1U << n) - 1);
-
-        buff[byte] ^= (unsigned char) mask;
-        mask >>= 8;
-        if (mask)
-            buff[byte + 1] ^= (unsigned char) mask;
+        apply_short_range(self, a, n, 2);
     }
 }
 
@@ -626,22 +655,7 @@ set_span(bitarrayobject *self, Py_ssize_t a, Py_ssize_t b, int vi)
         set_span(self, 8 * cb, b, vi);
     }
     else if (n > 0) {                    /* (bit-) range(a, b) */
-        const Py_ssize_t byte = a / 8;
-        unsigned char *buff = (unsigned char *) self->ob_item;
-        unsigned int mask = place_bits(IS_BE(self), a, n, (1U << n) - 1);
-
-        if (vi) {
-            buff[byte] |= (unsigned char) mask;
-            mask >>= 8;
-            if (mask)
-                buff[byte + 1] |= (unsigned char) mask;
-        }
-        else {
-            buff[byte] &= ~(unsigned char) mask;
-            mask >>= 8;
-            if (mask)
-                buff[byte + 1] &= ~(unsigned char) mask;
-        }
+        apply_short_range(self, a, n, vi);
     }
 }
 
