@@ -1,3 +1,7 @@
+2027-XX-XX  3.13.2:
+-------------------
+
+
 2027-01-01  3.13.1:
 -------------------
   * keep `int2ba()` raising `OverflowError` for large integers, see #264
