@@ -534,6 +534,7 @@ apply_short_range(bitarrayobject *self, Py_ssize_t a, int n, int vi)
     unsigned char *buff = (unsigned char *) self->ob_item;
     unsigned int mask;
 
+    assert(0 <= a && a <= self->nbits - n);
     assert(0 < n && n < 8);
 
     mask = place_bits(IS_BE(self), a, n, (1U << n) - 1);
