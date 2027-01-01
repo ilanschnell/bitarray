@@ -1,6 +1,19 @@
 Change log
 ==========
 
+**3.13.1** (2027-01-01):
+
+* keep ``int2ba()`` raising ``OverflowError`` for large integers, see `#264 <https://github.com/ilanschnell/bitarray/issues/264>`__
+* optimize ``base2ba()``, ``ba2base()`` and ``hex2ba()``
+* further optimize ``.pack()``
+* improve performance when extending bitarrays from Unicode strings
+  containing 0 and 1
+* improve performance when matching long sub-bitarrays
+* speed up ``.count()`` for frequently occurring sub-bitarrays
+* optimize Boolean slice assignment with steps 2, 3, and 4 (as well as
+  their negatives)
+
+
 **3.13.0** (2026-12-18):
 
 * add ``util.mmap_bitarray``, a context manager for a bitarray backed by
