@@ -1,4 +1,4 @@
-20XX-XX-XX  3.13.1:
+2027-01-XX  3.13.1:
 -------------------
   * keep `int2ba()` raising `OverflowError` for large integers, see #264
   * optimize `base2ba()`, `ba2base()` and `hex2ba()`

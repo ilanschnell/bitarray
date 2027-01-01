@@ -1,4 +1,4 @@
-# Copyright (c) 2021 - 2026, Ilan Schnell; All Rights Reserved
+# Copyright (c) 2021 - 2027, Ilan Schnell; All Rights Reserved
 
 import os
 from collections import Counter
