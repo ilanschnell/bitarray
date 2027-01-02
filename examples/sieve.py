@@ -29,12 +29,12 @@ stop = 50
 print('primes up to %d are:' % stop)
 print(list(a.search(1, 0, stop)))
 
-# There are 5,761,455 primes up to 100 million
+# There are 50,847,534 primes up to 1 billion
 x = a.count()
 print('there are {:,d} primes up to {:,d}'.format(x, N))
 assert x == 50_847_534 or N != 1_000_000_000
 
-# The number of twin primes up to 100 million is 440,312
+# The number of twin primes up to 1 billion is 3,424,506
 # we need to add 1 as .count() only counts non-overlapping sub_bitarrays
 # and (3, 5) as well as (5, 7) are both twin primes
 x = a.count(bitarray('101')) + 1
